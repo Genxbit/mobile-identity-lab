@@ -2,10 +2,12 @@ package dev.mobileidentitylab.presentation.identity
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -17,6 +19,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.sp
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.domain.model.AuthenticationMethod
@@ -216,5 +220,21 @@ internal fun IdentityScreen(
                 )
             }
         }
+        if (state.operationFailed) AlertDialog(
+            onDismissRequest = clearError,
+            title = { Text(stringResource(R.string.error_dialog_title)) },
+            text = {
+                Text(
+                    state.operationErrorMessage ?: stringResource(R.string.operation_failed_dialog_message),
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = clearError, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.close))
+                }
+            },
+        )
     }
 }

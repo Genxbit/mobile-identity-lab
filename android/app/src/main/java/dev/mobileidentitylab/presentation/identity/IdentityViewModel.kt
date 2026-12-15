@@ -47,6 +47,7 @@ data class IdentityUiState(
     val backendUrl: String = BuildConfig.API_BASE_URL,
     val backendMessage: String = "",
     val isLoading: Boolean = false,
+    val loadingOperation: String? = null,
     val operationFailed: Boolean = false,
     val operationErrorMessage: String? = null,
     val message: String = "",
@@ -157,13 +158,16 @@ class IdentityViewModel @Inject constructor(
 
     fun checkBackend() {
         viewModelScope.launch {
-            mutableUiState.update { it.copy(isLoading = true) }
+            mutableUiState.update { it.copy(isLoading = true, loadingOperation = context.getString(R.string.check_health)) }
             val status = try { developerToolsRepository.checkBackendConnection() }
             catch (cancellation: CancellationException) { throw cancellation }
             catch (_: Exception) { null }
             mutableUiState.update {
                 it.copy(
                     isLoading = false,
+                    loadingOperation = null,
+                    operationFailed = status !is BackendConnectionStatus.Available,
+                    operationErrorMessage = if (status is BackendConnectionStatus.Available) null else context.getString(R.string.couldn_t_reach_the_demo_backend),
                     backendMessage = if (status is BackendConnectionStatus.Available) {
                         context.getString(R.string.available_http, status.httpCode)
                     } else context.getString(R.string.backend_unavailable),
@@ -304,7 +308,7 @@ class IdentityViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             if (uiState.value.isLoading) return@launch
-            mutableUiState.update { it.copy(isLoading = true, operationFailed = false, operationErrorMessage = null) }
+            mutableUiState.update { it.copy(isLoading = true, loadingOperation = label, operationFailed = false, operationErrorMessage = null) }
             try {
                 val result = operation()
                 when (result) {
@@ -347,7 +351,7 @@ class IdentityViewModel @Inject constructor(
             } catch (_: Exception) {
                 failed(label)
             } finally {
-                mutableUiState.update { it.copy(isLoading = false) }
+                mutableUiState.update { it.copy(isLoading = false, loadingOperation = null) }
             }
         }
     }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -107,12 +108,13 @@ internal fun SessionStateCard(
 }
 
 @Composable
-internal fun OutlinedActionButton(label: String, icon: Int, enabled: Boolean, onClick: () -> Unit) {
+internal fun OutlinedActionButton(label: String, icon: Int, enabled: Boolean, onClick: () -> Unit, loading: Boolean = false) {
     OutlinedButton(
         onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         shape = RoundedCornerShape(28.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
+        if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        else Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
         Text(label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -153,8 +155,14 @@ internal fun SessionExperiments(
                 }
                 HorizontalDivider(Modifier.padding(top = 2.dp, bottom = 4.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SessionExperimentAction(stringResource(R.string.expire_demo_session), R.drawable.ic_demo_clock, !busy, actions.expireSession)
-                    SessionExperimentAction(stringResource(R.string.revoke_demo_session), R.drawable.ic_demo_delete, !busy, actions.revokeSession)
+                    SessionExperimentAction(
+                        stringResource(R.string.expire_demo_session), R.drawable.ic_demo_clock, !busy, actions.expireSession,
+                        loading = state.loadingOperation == stringResource(R.string.session_expiration_action),
+                    )
+                    SessionExperimentAction(
+                        stringResource(R.string.revoke_demo_session), R.drawable.ic_demo_delete, !busy, actions.revokeSession,
+                        loading = state.loadingOperation == stringResource(R.string.session_revocation_action),
+                    )
                     SessionExperimentAction(stringResource(R.string.clear_credentials), R.drawable.ic_demo_delete, !busy, actions.clearCredentials)
                 }
             }
@@ -163,7 +171,7 @@ internal fun SessionExperiments(
 }
 
 @Composable
-internal fun SessionExperimentAction(label: String, icon: Int, enabled: Boolean, onClick: () -> Unit) {
+internal fun SessionExperimentAction(label: String, icon: Int, enabled: Boolean, onClick: () -> Unit, loading: Boolean = false) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
@@ -173,7 +181,8 @@ internal fun SessionExperimentAction(label: String, icon: Int, enabled: Boolean,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+            if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
             Text(label, Modifier.weight(1f), textAlign = TextAlign.Start,
                 fontSize = 16.sp, fontWeight = FontWeight.Medium)

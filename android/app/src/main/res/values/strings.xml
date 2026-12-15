@@ -55,9 +55,7 @@
     <string name="cancel">Cancel</string>
     <string name="change_demo_email">Change demo email</string>
     <string name="check_health">Check health</string>
-    <string name="check_the_connection_and_try_again">Check the connection and try again.</string>
     <string name="check_the_demo_google_sign_in_nonce">Check the demo Google sign-in nonce.</string>
-    <string name="check_your_connection_and_try_again">Check your connection and try again.</string>
     <string name="choose_a_sign_in_method">Choose a sign-in method</string>
     <string name="choose_age_range">Choose age range</string>
     <string name="clear_credentials">Clear credentials</string>
@@ -70,16 +68,7 @@
     <string name="continue_demo">Continue demo</string>
     <string name="continue_to_sign_in">Continue to sign in</string>
     <string name="continue_verification">Continue verification</string>
-    <string name="couldn_t_change_the_demo_email_try_again">Couldn’t change the demo email. Try again.</string>
-    <string name="couldn_t_complete_recovery_check_the_details_and_try_again">Couldn’t complete recovery. Check the details and try again.</string>
-    <string name="couldn_t_complete_the_session_action_try_again">Couldn’t complete the session action. Try again.</string>
-    <string name="couldn_t_create_a_demo_passkey_try_again">Couldn’t create a demo passkey. Try again.</string>
-    <string name="couldn_t_open_the_protected_profile_try_again">Couldn’t open the protected profile. Try again.</string>
     <string name="couldn_t_reach_the_demo_backend">Couldn’t reach the demo backend</string>
-    <string name="couldn_t_refresh_session">Couldn’t refresh session</string>
-    <string name="couldn_t_run_the_age_signal_demo">Couldn’t run the age signal demo.</string>
-    <string name="couldn_t_verify_the_code_check_it_and_try_again">Couldn’t verify the code. Check it and try again.</string>
-    <string name="couldn_t_verify_the_demo_email_try_again">Couldn’t verify the demo email. Try again.</string>
     <string name="create_demo_passkey">Create demo passkey</string>
     <string name="create_passkey">Create passkey</string>
     <string name="create_a_passkey_for_your_verified_account">Create a passkey for your verified account.</string>
@@ -124,7 +113,6 @@
     <string name="identity_lab">Identity Lab</string>
     <string name="in_memory">In memory</string>
     <string name="keystore_encrypted_datastore">Keystore encrypted DataStore</string>
-    <string name="loading">Loading…</string>
     <string name="manage_your_email">Manage your email</string>
     <string name="manual">Manual</string>
     <string name="new_test_email">New test email</string>
@@ -136,7 +124,6 @@
     <string name="oidc_pkce">OIDC / PKCE</string>
     <string name="open_protected_profile">Open protected profile</string>
     <string name="passkey">Passkey</string>
-    <string name="please_wait">Please wait…</string>
     <string name="proactive">Proactive</string>
     <string name="profile_unlocked">Profile unlocked</string>
     <string name="protect_an_account">Protect an account</string>
@@ -148,11 +135,12 @@
     <string name="refresh_session">Refresh session</string>
     <string name="refresh_strategy">Refresh strategy</string>
     <string name="request_email_change">Request email change</string>
-    <string name="request_rejected">Couldn’t complete that request</string>
+    <string name="error_dialog_title">Something went wrong</string>
+    <string name="operation_failed_dialog_message">Please try again.</string>
+    <string name="close">Close</string>
     <string name="reset_demo">Reset demo</string>
     <string name="reset_this_demo">Reset this demo?</string>
     <string name="retry">Retry</string>
-    <string name="retry_refresh">Retry refresh</string>
     <string name="revoke_demo_session">Revoke demo session</string>
     <string name="rotate_refresh_token">Rotate refresh token</string>
     <string name="run_demo">Run demo</string>
@@ -193,7 +181,6 @@
     <string name="storage_applies_next_sign_in">Applies to the next sign-in.</string>
     <string name="stored_credentials_unavailable">Saved credentials could not be opened. Sign in again.</string>
     <string name="try_passkey_sign_in">Try passkey sign-in</string>
-    <string name="try_recovery_again">Try recovery again</string>
     <string name="turn_off_demo_verification">Turn off demo verification</string>
     <string name="under_13">Under 13</string>
     <string name="unknown">Unknown</string>

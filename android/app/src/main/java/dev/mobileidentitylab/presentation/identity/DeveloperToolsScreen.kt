@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -57,7 +59,11 @@ internal fun DeveloperToolsScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { actions.configureBackendUrl(backendUrl) }) { Text(stringResource(R.string.save_url)) }
-                    Button(onClick = actions.checkBackend) { Text(stringResource(R.string.check_health)) }
+                    Button(onClick = actions.checkBackend, enabled = !state.isLoading) {
+                        if (state.loadingOperation == stringResource(R.string.check_health)) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else Text(stringResource(R.string.check_health))
+                    }
                 }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -68,7 +74,9 @@ internal fun DeveloperToolsScreen(
             }
             DeveloperToolPanel.Capabilities -> {
                 Button(onClick = actions.loadCapabilities, enabled = !state.isLoading) {
-                    Text(if (state.isLoading) stringResource(R.string.loading) else stringResource(R.string.refresh_feature_status))
+                    if (state.loadingOperation == stringResource(R.string.lab_capabilities_action)) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else Text(stringResource(R.string.refresh_feature_status))
                 }
                 state.features.forEach { (feature, status) ->
                     Text(stringResource(R.string.feature_status_value,
@@ -82,7 +90,11 @@ internal fun DeveloperToolsScreen(
             }
             DeveloperToolPanel.Reset -> {
                 Text(stringResource(R.string.clear_demo_accounts_and_sessions_on_the_local_backend))
-                Button(onClick = { confirmReset = true }, enabled = !state.isLoading) { Text(stringResource(R.string.reset_demo)) }
+                Button(onClick = { confirmReset = true }, enabled = !state.isLoading) {
+                    if (state.loadingOperation == stringResource(R.string.lab_reset_action)) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else Text(stringResource(R.string.reset_demo))
+                }
                 if (confirmReset) {
                     AlertDialog(
                         onDismissRequest = { confirmReset = false },

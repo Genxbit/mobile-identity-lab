@@ -15,11 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -74,14 +72,20 @@ internal fun SessionStatus(session: SessionSnapshot, showDot: Boolean = false) {
 }
 
 @Composable
-internal fun DemoButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun DemoButton(label: String, enabled: Boolean, onClick: () -> Unit) = DemoButton(label, enabled, onClick, false)
+
+@Composable
+internal fun DemoButton(label: String, enabled: Boolean, onClick: () -> Unit, loading: Boolean) {
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
     ) {
-        Text(label, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+            Text(label, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -94,11 +98,6 @@ internal fun TestEmailField(email: String, onEmail: (String) -> Unit, enabled: B
         leadingIcon = leadingIcon?.let { icon -> ({ Icon(painterResource(icon), contentDescription = null) }) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
     )
-}
-
-@Composable
-internal fun DemoError(message: String) {
-    Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

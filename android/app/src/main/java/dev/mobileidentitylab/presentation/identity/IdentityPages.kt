@@ -1,7 +1,6 @@
 package dev.mobileidentitylab.presentation.identity
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -21,9 +22,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
@@ -38,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -91,7 +91,6 @@ internal fun DemoContent(
     var recoveryStarted by rememberSaveable(page) { mutableStateOf(false) }
     var verificationStarted by rememberSaveable(page) { mutableStateOf(false) }
     var experimentsExpanded by rememberSaveable { mutableStateOf(false) }
-    var retryAction by remember { mutableStateOf<() -> Unit>({}) }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         key(page) {
             val followsSignInBoard = page in setOf(DemoPage.Home, DemoPage.Methods, DemoPage.SignIn, DemoPage.SignedIn)
@@ -138,13 +137,11 @@ internal fun DemoContent(
                             DemoButton(stringResource(R.string.try_passkey_sign_in), !busy && !state.session.canOpenProfile, signInWithPasskey)
                             if (state.session.canOpenProfile) Text(stringResource(R.string.sign_out_of_your_current_demo_session_to_try_this_passkey))
                         } else {
-                            DemoButton(stringResource(R.string.create_passkey), !busy && state.session.canOpenProfile) {
+                            DemoButton(stringResource(R.string.create_passkey), !busy && state.session.canOpenProfile, {
                                 actions.registerPasskey(state.session.userId.orEmpty())
-                            }
+                            }, loading = state.loadingOperation == stringResource(R.string.passkey_registration_action))
                             if (!state.session.canOpenProfile) Text(stringResource(R.string.sign_in_and_verify_email_before_creating_a_passkey))
                         }
-                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (state.operationFailed) DemoError(stringResource(R.string.couldn_t_create_a_demo_passkey_try_again))
                     }
                     DemoPage.ProtectAccount -> {
                         JourneyHeading(stringResource(R.string.protect_your_account))
@@ -166,27 +163,19 @@ internal fun DemoContent(
                         if (!recoveryStarted) {
                             JourneyField(demoEmail, { demoEmail = it }, stringResource(R.string.test_email), !busy, KeyboardType.Email,
                                 leadingIcon = R.drawable.ic_demo_mail)
-                            DemoButton(stringResource(R.string.start_demo_recovery), !busy && demoEmail.isNotBlank()) {
+                            DemoButton(stringResource(R.string.start_demo_recovery), !busy && demoEmail.isNotBlank(), {
                                 recoveryStarted = true
                                 actions.startAccountRecovery(demoEmail.trim())
-                            }
+                            }, loading = state.loadingOperation == stringResource(R.string.account_recovery_action))
                             CenterNote(stringResource(R.string.no_email_will_be_sent))
                         } else {
                             JourneyBody(stringResource(R.string.use_the_code_shown_in_this_demo))
                             state.demoCode?.let { DemoCodeCard(it) }
                             JourneyField(demoCode, { demoCode = it }, stringResource(R.string.demo_code), !busy, KeyboardType.Number,
                                 leadingIcon = R.drawable.ic_demo_key)
-                            DemoButton(stringResource(R.string.confirm_recovery), !busy && demoCode.isNotBlank()) {
+                            DemoButton(stringResource(R.string.confirm_recovery), !busy && demoCode.isNotBlank(), {
                                 actions.completeAccountRecovery(demoEmail.trim(), demoCode.trim())
-                            }
-                        }
-                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (state.operationFailed) {
-                            DemoError(stringResource(R.string.couldn_t_complete_recovery_check_the_details_and_try_again))
-                            if (recoveryStarted) OutlinedButton(
-                                onClick = { actions.startAccountRecovery(demoEmail.trim()) }, enabled = !busy,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.try_recovery_again)) }
+                            }, loading = state.loadingOperation == stringResource(R.string.recovery_completion_action))
                         }
                     }
                     DemoPage.ManageEmail -> {
@@ -201,44 +190,38 @@ internal fun DemoContent(
                         JourneyHeading(stringResource(R.string.verify_demo_email))
                         FeatureHero(R.drawable.ic_demo_mail, stringResource(R.string.confirm_your_demo_email_address))
                         if (!verificationStarted) {
-                            DemoButton(stringResource(R.string.start_demo_email_verification), !busy) {
+                            DemoButton(stringResource(R.string.start_demo_email_verification), !busy, {
                                 verificationStarted = true
                                 actions.startEmailVerification()
-                            }
+                            }, loading = state.loadingOperation == stringResource(R.string.email_verification_action))
                         } else {
                             state.demoCode?.let { DemoCodeCard(it) }
                             JourneyField(demoCode, { demoCode = it }, stringResource(R.string.demo_code), !busy, KeyboardType.Number,
                                 leadingIcon = R.drawable.ic_demo_key)
-                            DemoButton(stringResource(R.string.verify_email), !busy && demoCode.isNotBlank()) { actions.verifyEmail(demoCode.trim()) }
+                            DemoButton(stringResource(R.string.verify_email), !busy && demoCode.isNotBlank(), { actions.verifyEmail(demoCode.trim()) }, loading = state.loadingOperation == stringResource(R.string.email_verification_action))
                         }
                         CenterNote(stringResource(R.string.no_email_will_be_sent))
-                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (state.operationFailed) DemoError(stringResource(R.string.couldn_t_verify_the_demo_email_try_again))
                     }
                     DemoPage.ChangeEmail -> {
                         JourneyHeading(stringResource(R.string.change_demo_email))
                         Text(stringResource(R.string.new_test_email), fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         JourneyField(demoEmail, { demoEmail = it }, stringResource(R.string.new_email_placeholder), !busy,
                             KeyboardType.Email, leadingIcon = R.drawable.ic_demo_mail)
-                        DemoButton(stringResource(R.string.request_email_change), !busy && demoEmail.isNotBlank()) { actions.requestEmailChange(demoEmail.trim()) }
+                        DemoButton(stringResource(R.string.request_email_change), !busy && demoEmail.isNotBlank(), { actions.requestEmailChange(demoEmail.trim()) }, loading = state.loadingOperation == stringResource(R.string.email_change_action))
                         if (state.demoCode != null) {
                             JourneyBody(stringResource(R.string.confirm_the_change_with_the_demo_code))
                             DemoCodeCard(state.demoCode)
                             JourneyField(demoCode, { demoCode = it }, stringResource(R.string.demo_code), !busy, KeyboardType.Number,
                                 leadingIcon = R.drawable.ic_demo_key)
-                            DemoButton(stringResource(R.string.confirm_email_change), !busy && demoCode.isNotBlank()) { actions.verifyEmail(demoCode.trim()) }
+                            DemoButton(stringResource(R.string.confirm_email_change), !busy && demoCode.isNotBlank(), { actions.verifyEmail(demoCode.trim()) }, loading = state.loadingOperation == stringResource(R.string.email_verification_action))
                         }
                         CenterNote(stringResource(R.string.no_email_will_be_sent))
-                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (state.operationFailed) DemoError(stringResource(R.string.couldn_t_change_the_demo_email_try_again))
                     }
                     DemoPage.AgeSignals -> {
                         JourneyHeading(stringResource(R.string.explore_age_signals))
                         AgeSignalPicker(ageSignal, { ageSignal = it })
-                        DemoButton(stringResource(R.string.run_demo), !busy) { actions.testAgeAssurance(ageSignal) }
+                        DemoButton(stringResource(R.string.run_demo), !busy, { actions.testAgeAssurance(ageSignal) }, loading = state.loadingOperation == stringResource(R.string.age_assurance_link_action))
                         InfoBanner(stringResource(R.string.no_age_decision_was_made), R.drawable.ic_demo_info)
-                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (state.operationFailed) DemoError(stringResource(R.string.couldn_t_run_the_age_signal_demo))
                     }
                     DemoPage.Methods -> {
                         IdentityArtwork(signedIn = false, compact = true)
@@ -254,22 +237,20 @@ internal fun DemoContent(
                         DemoButton(stringResource(R.string.continue_action), !busy, continueWithMethod)
                     }
                     DemoPage.SignIn -> {
-                        if (state.operationFailed && state.method != AuthenticationMethod.OIDC_PKCE) {
-                            IdentityArtwork(signedIn = false, compact = true)
-                            JourneyHeading(stringResource(
-                                if (state.operationErrorMessage == null) R.string.couldn_t_reach_the_demo_backend
-                                else R.string.request_rejected,
-                            ))
-                            JourneyBody(state.operationErrorMessage ?: stringResource(R.string.check_the_connection_and_try_again))
-                            Spacer(Modifier.height(20.dp))
-                            DemoButton(stringResource(R.string.retry), !busy, retryAction)
-                        } else if (state.method == AuthenticationMethod.OIDC_PKCE) {
+                        if (state.method == AuthenticationMethod.OIDC_PKCE) {
                             DemoHeading(stringResource(R.string.external_sign_in))
                             Text(stringResource(R.string.not_configured))
                             Text(stringResource(R.string.this_demo_needs_an_external_authorization_server_to_try_oidc))
                         } else {
                             val emailMethod = state.method == AuthenticationMethod.EMAIL_PASSWORD
                             val passkeyMethod = state.method == AuthenticationMethod.PASSKEY
+                            val loginAction = when (state.method) {
+                                AuthenticationMethod.EMAIL_PASSWORD -> stringResource(R.string.email_login_action)
+                                AuthenticationMethod.PASSKEY -> stringResource(R.string.passkey_login_action)
+                                AuthenticationMethod.GOOGLE -> stringResource(R.string.google_sign_in_action)
+                                AuthenticationMethod.FACEBOOK -> stringResource(R.string.facebook_login_action)
+                                AuthenticationMethod.OIDC_PKCE -> stringResource(R.string.oidc_pkce_action)
+                            }
                             val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                             val title = when {
                                 emailMethod -> stringResource(R.string.sign_in_with_email)
@@ -319,25 +300,24 @@ internal fun DemoContent(
                                     Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error)
                             }
                             Spacer(Modifier.height(if (keyboardOpen) 24.dp else if (emailMethod) 100.dp else 36.dp))
-                            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 8.dp))
                             DemoButton(
-                                if (busy) stringResource(R.string.please_wait) else stringResource(R.string.sign_in),
+                                stringResource(R.string.sign_in),
                                 !busy,
-                            ) {
-                                showRequiredFields = !passkeyMethod && (email.isBlank() || (emailMethod && password.isBlank()))
-                                if (!showRequiredFields) {
-                                    retryAction = { actions.login(email.trim(), password) }
-                                    retryAction()
-                                }
-                            }
+                                {
+                                    showRequiredFields = !passkeyMethod && (email.isBlank() || (emailMethod && password.isBlank()))
+                                    if (!showRequiredFields) {
+                                        actions.login(email.trim(), password)
+                                    }
+                                },
+                                loading = state.loadingOperation == loginAction,
+                            )
                             if (emailMethod) {
                                 Spacer(Modifier.height(16.dp))
                                 OutlinedButton(
                                     onClick = {
                                         showRequiredFields = email.isBlank() || password.isBlank()
                                         if (!showRequiredFields) {
-                                            retryAction = { actions.register(email.trim(), password) }
-                                            retryAction()
+                                            actions.register(email.trim(), password)
                                         }
                                     },
                                     enabled = !busy,
@@ -346,7 +326,12 @@ internal fun DemoContent(
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                                 ) {
-                                    Text(stringResource(R.string.create_test_account), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (state.loadingOperation == stringResource(R.string.email_registration_action)) {
+                                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurface)
+                                        }
+                                        Text(stringResource(R.string.create_test_account), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
                             }
                         }
@@ -355,19 +340,19 @@ internal fun DemoContent(
                         IdentityArtwork(signedIn = false, compact = true)
                         JourneyHeading(stringResource(R.string.verify_it_s_you))
                         JourneyBody(stringResource(R.string.enter_the_demo_code_to_continue_the_sign_in))
-                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                         val demoCode = state.verificationCode
                         JourneyField(code, onCode, stringResource(R.string.demo_code), !busy, KeyboardType.NumberPassword,
                             leadingIcon = R.drawable.ic_demo_key)
                         if (demoCode != null) DemoCodeCard(demoCode)
-                        DemoButton(stringResource(R.string.verify), !busy && code.isNotBlank()) { actions.verifyMfa(code.trim()) }
+                        DemoButton(stringResource(R.string.verify), !busy && code.isNotBlank(), { actions.verifyMfa(code.trim()) }, loading = state.loadingOperation == stringResource(R.string.mfa_verification_action))
                         OutlinedButton(
                             onClick = prepareVerification, enabled = !busy,
                             shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
-                        ) { Text(stringResource(R.string.get_demo_code), fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
-                        if (state.operationFailed) {
-                            DemoError(stringResource(R.string.couldn_t_verify_the_code_check_it_and_try_again))
+                        ) {
+                            if (state.loadingOperation == stringResource(R.string.get_demo_code_action)) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else Text(stringResource(R.string.get_demo_code), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     DemoPage.SignedIn -> {
@@ -393,26 +378,18 @@ internal fun DemoContent(
                                 }
                                 InfoBanner(stringResource(R.string.profile_unlocked), R.drawable.ic_demo_shield, positive = true)
                             }
-                            busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                            state.loadingOperation == stringResource(R.string.protected_profile_action) -> DemoButton(
+                                stringResource(R.string.open_protected_profile), false, actions.loadProtectedProfile, loading = true,
+                            )
                             !state.session.canOpenProfile -> DemoButton(stringResource(R.string.sign_in_again), true, startDemo)
                             else -> {
-                                DemoError(stringResource(R.string.couldn_t_open_the_protected_profile_try_again))
                                 DemoButton(stringResource(R.string.retry), true, actions.loadProtectedProfile)
                             }
                         }
                     }
                     DemoPage.Session -> {
                         JourneyHeading(stringResource(R.string.session))
-                        if (state.operationFailed && state.session.status == "expired") {
-                            FailureBanner(stringResource(R.string.couldn_t_refresh_session))
-                            Image(
-                                painterResource(R.drawable.demo_session_error), contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxWidth().height(190.dp),
-                            )
-                            JourneyBody(stringResource(R.string.check_your_connection_and_try_again))
-                            DemoButton(stringResource(R.string.retry_refresh), !busy, actions.refreshSession)
-                        } else when {
+                        when {
                             state.session.needsVerification -> {
                                 SessionStateCard(R.drawable.demo_session_verification, stringResource(R.string.verification_needed), stringResource(R.string.finish_the_demo_verification_step_to_open_your_profile)) {
                                     DemoButton(stringResource(R.string.continue_verification), !busy, startDemo)
@@ -421,9 +398,18 @@ internal fun DemoContent(
                             state.session.canOpenProfile -> {
                                 SessionAccountCard(email.ifBlank { stringResource(R.string.test_email_placeholder) })
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    DemoButton(stringResource(R.string.open_protected_profile), !busy, openProfile)
-                                    OutlinedActionButton(stringResource(R.string.refresh_session), R.drawable.ic_demo_refresh, !busy, actions.refreshSession)
-                                    OutlinedActionButton(stringResource(R.string.sign_out), R.drawable.ic_demo_logout, !busy, actions.logout)
+                                    DemoButton(
+                                        stringResource(R.string.open_protected_profile), !busy, openProfile,
+                                        loading = state.loadingOperation == stringResource(R.string.protected_profile_action),
+                                    )
+                                    OutlinedActionButton(
+                                        stringResource(R.string.refresh_session), R.drawable.ic_demo_refresh, !busy, actions.refreshSession,
+                                        loading = state.loadingOperation == stringResource(R.string.session_refresh_action),
+                                    )
+                                    OutlinedActionButton(
+                                        stringResource(R.string.sign_out), R.drawable.ic_demo_logout, !busy, actions.logout,
+                                        loading = state.loadingOperation == stringResource(R.string.logout_action),
+                                    )
                                 }
                             }
                             state.session.status == "expired" || state.session.status == "revoked" -> {
@@ -433,7 +419,10 @@ internal fun DemoContent(
                                     if (revoked) stringResource(R.string.session_ended) else stringResource(R.string.session_expired),
                                     if (revoked) stringResource(R.string.this_demo_session_was_revoked) else stringResource(R.string.sign_in_to_start_a_new_demo_session),
                                 ) {
-                                    if (!revoked) DemoButton(stringResource(R.string.refresh_session), !busy, actions.refreshSession)
+                                    if (!revoked) DemoButton(
+                                        stringResource(R.string.refresh_session), !busy, actions.refreshSession,
+                                        loading = state.loadingOperation == stringResource(R.string.session_refresh_action),
+                                    )
                                     OutlinedActionButton(stringResource(R.string.sign_in_again), R.drawable.ic_demo_logout, !busy, startDemo)
                                 }
                             }
@@ -443,7 +432,7 @@ internal fun DemoContent(
                                 }
                             }
                         }
-                        if (state.session.canOpenProfile && !(state.operationFailed && state.session.status == "expired")) {
+                        if (state.session.canOpenProfile) {
                             SessionExperiments(
                                 expanded = experimentsExpanded,
                                 onExpand = { experimentsExpanded = !experimentsExpanded },
@@ -451,10 +440,6 @@ internal fun DemoContent(
                                 actions = actions,
                                 busy = busy,
                             )
-                        }
-                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (state.operationFailed && state.session.status != "expired") {
-                            DemoError(state.operationErrorMessage ?: stringResource(R.string.couldn_t_complete_the_session_action_try_again))
                         }
                     }
                     DemoPage.Tools -> {
@@ -482,13 +467,17 @@ private fun MethodsPreview() = IdentityLabTheme { DemoContent(DemoPage.Methods) 
 @Preview(showBackground = true, widthDp = 360, fontScale = 1.4f)
 @Composable
 private fun SignInPreview() = IdentityLabTheme {
-    DemoContent(DemoPage.SignIn, IdentityUiState(operationFailed = true), email = "learner@example.test")
+    DemoContent(DemoPage.SignIn, email = "learner@example.test")
 }
 
 @Preview(showBackground = true, widthDp = 360)
 @Composable
 private fun SignInLoadingPreview() = IdentityLabTheme {
-    DemoContent(DemoPage.SignIn, IdentityUiState(isLoading = true), email = "learner@example.test")
+    DemoContent(
+        DemoPage.SignIn,
+        IdentityUiState(isLoading = true, loadingOperation = stringResource(R.string.email_login_action)),
+        email = "learner@example.test",
+    )
 }
 
 @Preview(showBackground = true, widthDp = 360)
@@ -588,6 +577,17 @@ private fun SessionRefreshErrorPreview() = IdentityLabTheme {
 private fun IdentityScreenPreview() = IdentityLabTheme {
     IdentityScreen(
         state = IdentityUiState(),
+        actions = IdentityScreenCallbacks(),
+        prepareVerification = {},
+        clearError = {},
+    )
+}
+
+@Preview(showBackground = true, widthDp = 360)
+@Composable
+private fun IdentityErrorDialogPreview() = IdentityLabTheme {
+    IdentityScreen(
+        state = IdentityUiState(operationFailed = true, operationErrorMessage = stringResource(R.string.couldn_t_reach_the_demo_backend)),
         actions = IdentityScreenCallbacks(),
         prepareVerification = {},
         clearError = {},
