@@ -4,6 +4,7 @@ Use these documents as the persistent project context across work sessions:
 
 - [Project state and phase tracker](PROJECT_STATE.md) — what is implemented, what is explicitly out of scope, and the next open decisions.
 - [Architecture](ARCHITECTURE.md) — current Android and backend structure and the decisions behind it.
+- [Phase 3 Android demo design](design/phase-3-android/README.md) — mockups, artwork, icons, and interaction decisions.
 - [Implementation roadmap](ROADMAP.md) — planned sequence for replacing stubs with real learning implementations.
 - [Feature implementation matrix](FEATURE_MATRIX.md) — current stubbed/real status.
 - [Backend API contract](api/openapi.yaml) — OpenAPI description of the implemented Ktor endpoints.
