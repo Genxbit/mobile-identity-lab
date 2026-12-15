@@ -1,15 +1,22 @@
 # Mobile Identity Lab
 
-Build a hands-on learning lab for native mobile identity and CIAM. Keep implementations simple, incremental, and useful for learning rather than production-ready.
+## Project goals
 
-## Guidelines
+Build an understandable hands-on lab for native mobile identity and CIAM. Prefer small implementations using platform APIs and established security libraries. The Android app and platform-neutral Ktor API are active; `ios/` remains reserved until its roadmap phase.
 
-- Prefer native platform APIs and established security libraries; document simulated behavior.
-- Avoid abstractions and dependencies without a current use. Pin stable dependency versions.
-- Document decisions that affect future work.
-- Never commit secrets or log credentials.
-- Do not add authentication before its phase is selected.
+## Development guidelines
 
-## Project docs
+- Keep one coherent Android identity architecture and implement incrementally.
+- Keep simulated behavior explicitly labeled; never imply that stubs verify identities, signatures, or tokens.
+- Never log passwords, tokens, authorization codes, credential assertions, or recovery/MFA codes. Use only test accounts.
+- Keep lab-only routes disabled unless both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true` are explicitly set for local development.
+- Do not silently fall back from a future real authenticator to a stub.
+- Prefer real platform APIs and established security libraries when a feature's real implementation phase begins.
+- Avoid dependencies and abstractions without a current use; pin stable versions and document consequential decisions.
+- Keep machine-specific URLs, credentials, signing files, and provider configuration out of tracked files.
+- Keep screen-level Compose UI stateless: collect state in the screen/ViewModel wrapper and pass state plus callbacks into content composables.
+- Add a representative `@Preview` for every screen-level content composable. Previews must use sample state and callbacks without a ViewModel, Hilt, network access, or other runtime services.
 
-Before changing structure or phase scope, read [project state](docs/PROJECT_STATE.md) and [architecture](docs/ARCHITECTURE.md). Keep them and the [OpenAPI contract](docs/api/openapi.yaml) current. See the [docs index](docs/README.md).
+## Durable project context
+
+Read [project state](docs/PROJECT_STATE.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), and the [OpenAPI contract](docs/api/openapi.yaml) before changing phase scope or API behavior. Keep the docs index and README current. The iOS implementation is deferred.

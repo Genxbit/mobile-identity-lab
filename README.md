@@ -1,76 +1,83 @@
 # Mobile Identity Lab
 
-A hands-on lab for learning modern native mobile identity and CIAM. Phase 1 provides a native Android Compose app, a minimal Ktor health endpoint, and an `ios/` directory reserved for later work. Authentication is intentionally not implemented yet.
+A hands-on native mobile identity and CIAM learning lab. The current Phase 2 skeleton provides an Android Compose identity lab and a Ktor API with deterministic in-memory stubs. **No authentication in this version is real.** Do not use real credentials or rely on simulated results for security decisions.
 
-## Phase 1 layout
+## Repository
 
-- `android/app/` — Kotlin and Jetpack Compose identity screen.
-- `server/` — Kotlin/Ktor server with `GET /health` returning `{"status":"ok"}`.
-- `ios/` — reserved for the future Swift, UIKit, and Swift Concurrency client.
-- `docs/` — project state, architecture, and the backend OpenAPI contract.
+- `android/app/` — Kotlin, Compose, Hilt, Coroutines/StateFlow, Retrofit/OkHttp, Timber, one identity repository and use-case path.
+- `server/` — Kotlin/Ktor contract endpoints with a deterministic in-memory stub service.
+- `docs/` — architecture, roadmap, implementation matrix and OpenAPI 3.1 contract.
+- `ios/` — reserved for the future Swift/UIKit implementation.
 
-The app's backend-connection check uses plain HTTP for local development. The endpoint carries no credentials or user data. Do not reuse this development network configuration for authentication or production traffic.
+## Requirements
 
-## Android structure
+- A JDK supported by Gradle 9; Gradle daemon toolchain is configured to Java 25.
+- Android SDK platform 37.2 and platform tools.
+- Android Studio or an Android device for installing the app.
 
-The Android UI is identity-focused: Compose `IdentityScreen` → `IdentityViewModel` (`StateFlow`) → `CheckBackendConnectionUseCase` → the single `IdentityRepository`. The repository uses a Retrofit service, backed by a shared OkHttp client, to call the health endpoint as a basic backend-connection check. Hilt provides Retrofit and OkHttp and binds the repository implementation. Future identity operations can extend this repository and API service without creating a health-specific repository. Timber is planted only in debug builds; logs report connection outcomes and errors without logging request or response bodies.
-
-## Prerequisites
-
-- JDK 21
-- Android SDK platform 37.2 and platform tools
-- Android Studio or a physical Android device for installing the app
-
-On macOS, if the SDK tools are not already on your path:
+On macOS, if the SDK tools are not on your path:
 
 ```sh
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 ```
 
-## Run the server
+## Start the server
 
-From the repository root:
+For the full local lab, explicitly enable development-only session reset, expiration, revocation, and capability routes:
 
 ```sh
-./gradlew :server:run
+APP_ENV=development LAB_CONTROLS_ENABLED=true ./gradlew :server:run
 ```
 
-The server listens on port 8080. Verify it from another terminal:
+The server listens on port 8080 by default. Check it from another terminal:
 
 ```sh
 curl http://localhost:8080/health
 ```
 
-Expected response: `{"status":"ok"}`.
+Expected response: `{"status":"ok"}`. Both the development environment and controls flag are required to expose lab controls; never set these for a deployed environment.
 
 ## Run on an Android emulator
 
-The default API base URL is `http://10.0.2.2:8080`, which reaches the host machine from the standard Android emulator. With the server running, build and install:
+The default app URL is `http://10.0.2.2:8080`. With the server running, build and install:
 
 ```sh
 ./gradlew :android:app:installDebug
 ```
 
-Open **Mobile Identity Lab** and tap **Check backend connection**.
+Open **Mobile Identity Lab**, choose a method and try its actions. Test-only MFA and recovery flows use the displayed code `123456`.
 
-## Run on a physical Android device over Wi-Fi (recommended)
+## Run on a physical Pixel over Wi-Fi
 
-Connect the phone with USB debugging enabled and accept its debugging prompt. Put the phone and development machine on the same Wi-Fi network. Start the server:
-
-```sh
-./gradlew :server:run
-```
-
-In another terminal, build and install using the development machine's current Wi-Fi IP. On macOS, get it from the active Wi-Fi interface (commonly `en0`) and pass it to Gradle:
+Connect the device with USB debugging enabled and accept its prompt. Put the Pixel and development machine on the same Wi-Fi network. Start the server as above. In another terminal, pass the Mac's current Wi-Fi IPv4 address to Gradle (commonly interface `en0`):
 
 ```sh
 API_HOST=$(ipconfig getifaddr en0)
 ./gradlew :android:app:installDebug "-PapiBaseUrl=http://${API_HOST}:8080"
 ```
 
-Open **Mobile Identity Lab** and tap **Check backend connection**. The app talks directly to the server over Wi-Fi, so `adb reverse` is not needed. If the device cannot connect, check that macOS Firewall allows incoming connections and that the Wi-Fi network permits devices to reach each other. The IP can change when the network changes; rebuild with the current address. On Linux or Windows, find the machine's Wi-Fi IPv4 address with the operating system's network tools and pass it in the same `-PapiBaseUrl` format.
+No `adb reverse` is needed. If the device cannot connect, check the macOS firewall and Wi-Fi client isolation settings. Rebuild with the current address if the network assigns a new IP. On Linux or Windows, find the machine's Wi-Fi IPv4 address with the operating system's network tools and pass it in the same `-PapiBaseUrl` format.
 
-## Development principles
+### Try the complete skeleton
 
-See [AGENTS.md](AGENTS.md) for the project goals and development guidelines. Keep implementations incremental and understandable, use established platform and security APIs, document simulated behavior and important decisions, and never commit secrets or log credentials.
+Use a made-up address such as `learner@example.test` and any throwaway password. Register with email/password, then request the protected profile. Try the passkey registration and authentication options to see the WebAuthn-shaped contract and simulated assertion. Google/Facebook actions show how the platform stub feeds the backend contract; the provider never validates a real account. OIDC reports that an external authorization server is not configured.
+
+Enroll MFA, create a challenge, and verify with the displayed demo code `123456`. Try recovery, email verification/change, and the Age Signals account stub. Select **Expire session** or **Revoke session**, then observe protected-profile and refresh behavior. **Reset lab** clears the in-memory server account/session state. The server process must remain running during these exercises.
+
+## Verify the project
+
+```sh
+./gradlew :server:test :android:app:testDebugUnitTest :android:app:assembleDebug
+```
+
+## Lab boundaries
+
+- Email/password uses in-memory test account identifiers; the stub does not store or validate passwords.
+- Passkey options resemble WebAuthn DTOs, but no authenticator, attestation, origin, or signature verification runs.
+- Google and Facebook results are simulated and provider tokens are not validated.
+- OAuth/OIDC with PKCE must use a real external authorization server and a native OIDC client in a later phase. This backend is not an authorization server.
+- Token-storage choices other than in-memory are labeled stubs and do not persist tokens. Even in-memory tokens are fake lab values.
+- HTTP and cleartext are for local development only; cleartext is enabled only in the debug Android manifest.
+
+See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), and [API contract](docs/api/openapi.yaml). Follow [AGENTS.md](AGENTS.md) when extending the lab.

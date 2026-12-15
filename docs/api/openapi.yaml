@@ -1,31 +1,523 @@
 openapi: 3.1.0
 info:
   title: Mobile Identity Lab API
-  version: 0.1.0
+  version: 0.2.0
   description: >-
-    Phase 1 backend contract. The health endpoint is only a local connectivity
-    probe; identity and authentication endpoints are not implemented.
+    Platform-neutral Phase 2 contract. Except /health, responses are deterministic
+    lab simulations and do not authenticate identities, verify signatures, issue
+    production credentials, or provide security guarantees. Lab controls are
+    available only when APP_ENV=development and LAB_CONTROLS_ENABLED=true.
 servers:
   - url: http://localhost:8080
-    description: Local development server
+    description: Local development server; use the development machine LAN IP on a physical device.
+tags:
+  - name: Authentication
+  - name: Passkeys
+  - name: Providers
+  - name: Session
+  - name: MFA
+  - name: Account
+  - name: Profile
+  - name: Lab controls
 paths:
   /health:
     get:
+      tags: [Lab controls]
       operationId: getHealth
       summary: Check backend availability
-      description: Returns a simple status for local client connectivity checks.
       responses:
         '200':
-          description: The backend is available.
+          description: Backend is available.
           content:
             application/json:
               schema:
                 type: object
-                required:
-                  - status
+                required: [status]
                 properties:
-                  status:
-                    type: string
-                    const: ok
-              example:
-                status: ok
+                  status: { type: string, const: ok }
+  /api/v1/auth/register:
+    post:
+      tags: [Authentication]
+      operationId: register
+      summary: Simulate email/password registration
+      requestBody: {$ref: '#/components/requestBodies/CredentialsRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/auth/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      summary: Simulate email/password login
+      requestBody: {$ref: '#/components/requestBodies/CredentialsRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/passkeys/registration/options:
+    post:
+      tags: [Passkeys]
+      operationId: getPasskeyRegistrationOptions
+      summary: Return WebAuthn-shaped registration options (simulated challenge)
+      requestBody: {$ref: '#/components/requestBodies/PasskeyOptionsRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/PasskeyOptionsResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/passkeys/registration/verify:
+    post:
+      tags: [Passkeys]
+      operationId: verifyPasskeyRegistration
+      summary: Accept a simulated credential response; no attestation verification occurs
+      requestBody: {$ref: '#/components/requestBodies/PasskeyRegistrationVerificationRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OperationResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/passkeys/authentication/options:
+    post:
+      tags: [Passkeys]
+      operationId: getPasskeyAuthenticationOptions
+      summary: Return WebAuthn-shaped authentication options
+      requestBody: {$ref: '#/components/requestBodies/PasskeyOptionsRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/PasskeyOptionsResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/passkeys/authentication/verify:
+    post:
+      tags: [Passkeys]
+      operationId: verifyPasskeyAuthentication
+      summary: Accept a simulated assertion; no signature or origin verification occurs
+      requestBody: {$ref: '#/components/requestBodies/PasskeyAuthenticationVerificationRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/providers/google/nonce:
+    post:
+      tags: [Providers]
+      operationId: createGoogleNonce
+      summary: Generate a one-use demo nonce
+      responses:
+        '200': {$ref: '#/components/responses/NonceResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/providers/google/sign-in:
+    post:
+      tags: [Providers]
+      operationId: googleSignIn
+      summary: Simulate Google Sign-In; does not validate provider tokens
+      requestBody: {$ref: '#/components/requestBodies/GoogleSignInRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/providers/facebook/sign-in:
+    post:
+      tags: [Providers]
+      operationId: facebookSignIn
+      summary: Simulate Facebook Login; does not validate provider tokens
+      requestBody: {$ref: '#/components/requestBodies/FacebookSignInRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/session:
+    get:
+      tags: [Session]
+      operationId: getSession
+      summary: Read the in-memory simulated session
+      responses:
+        '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/session/refresh:
+    post:
+      tags: [Session]
+      operationId: refreshSession
+      summary: Simulate access-token refresh and optional refresh-token rotation
+      requestBody: {$ref: '#/components/requestBodies/RefreshSessionRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/session/logout:
+    post:
+      tags: [Session]
+      operationId: logout
+      summary: Revoke the simulated session
+      requestBody: {$ref: '#/components/requestBodies/EmptyRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OperationResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/mfa/enrollment:
+    post:
+      tags: [MFA]
+      operationId: enrollMfa
+      summary: Create simulated MFA enrollment; demo code is 123456
+      requestBody: {$ref: '#/components/requestBodies/EmptyRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/CodeResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/mfa/challenge:
+    post:
+      tags: [MFA]
+      operationId: createMfaChallenge
+      summary: Create simulated MFA challenge
+      requestBody: {$ref: '#/components/requestBodies/EmptyRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/CodeResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/mfa/verify:
+    post:
+      tags: [MFA]
+      operationId: verifyMfa
+      summary: Check the fixed lab-only demo code
+      requestBody: {$ref: '#/components/requestBodies/MfaVerificationRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/account-recovery:
+    post:
+      tags: [Account]
+      operationId: startAccountRecovery
+      summary: Start simulated account recovery
+      requestBody: {$ref: '#/components/requestBodies/EmailRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/CodeResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/account-recovery/complete:
+    post:
+      tags: [Account]
+      operationId: completeAccountRecovery
+      summary: Complete simulated account recovery
+      requestBody: {$ref: '#/components/requestBodies/RecoveryCompletionRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OperationResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/email/verify:
+    post:
+      tags: [Account]
+      operationId: verifyEmail
+      summary: Start or complete simulated email verification/change using demo code 123456
+      requestBody: {$ref: '#/components/requestBodies/EmailVerificationRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OperationResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/email/change:
+    post:
+      tags: [Account]
+      operationId: changeEmail
+      summary: Request a simulated email change
+      requestBody: {$ref: '#/components/requestBodies/EmailChangeRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/CodeResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/age-assurance/account:
+    post:
+      tags: [Account]
+      operationId: linkAgeSignalsAccount
+      summary: Simulate Age Signals account integration without an age decision
+      requestBody: {$ref: '#/components/requestBodies/AgeAssuranceRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ProfileResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/profile:
+    get:
+      tags: [Profile]
+      operationId: getProtectedProfile
+      summary: Read the in-memory profile when the stub session permits it
+      responses:
+        '200': {$ref: '#/components/responses/ProfileResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+        '400': {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/lab/session/expire:
+    post:
+      tags: [Lab controls]
+      operationId: expireSession
+      summary: Force-expire the simulated session (development only)
+      requestBody: {$ref: '#/components/requestBodies/EmptyRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OperationResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+        '404': {description: Lab controls are disabled}
+  /api/v1/lab/session/revoke:
+    post:
+      tags: [Lab controls]
+      operationId: revokeSession
+      summary: Force-revoke the simulated session (development only)
+      requestBody: {$ref: '#/components/requestBodies/EmptyRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OperationResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+        '404': {description: Lab controls are disabled}
+  /api/v1/lab/capabilities:
+    get:
+      tags: [Lab controls]
+      operationId: getLabCapabilities
+      summary: List feature implementation statuses (development only)
+      responses:
+        '200': {$ref: '#/components/responses/CapabilitiesResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+        '404': {description: Lab controls are disabled}
+  /api/v1/lab/reset:
+    post:
+      tags: [Lab controls]
+      operationId: resetLab
+      summary: Clear in-memory demo accounts and sessions (development only)
+      requestBody: {$ref: '#/components/requestBodies/EmptyRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OperationResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+        '404': {description: Lab controls are disabled}
+components:
+  requestBodies:
+    CredentialsRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, password]
+            properties:
+              email: {type: string, format: email}
+              password: {type: string, format: password, writeOnly: true}
+              requireMfa: {type: boolean}
+    PasskeyOptionsRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email]
+            properties:
+              email: {type: string, format: email}
+    PasskeyRegistrationVerificationRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, credential]
+            properties:
+              email: {type: string, format: email}
+              credential: {type: object, additionalProperties: true, description: Simulated platform response; never verified cryptographically.}
+    PasskeyAuthenticationVerificationRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, credential]
+            properties:
+              email: {type: string, format: email}
+              credential: {type: object, additionalProperties: true, description: Simulated platform response; never verified cryptographically.}
+              requireMfa: {type: boolean}
+    GoogleSignInRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, credential]
+            properties:
+              email: {type: string, format: email}
+              nonce: {type: [string, 'null']}
+              credential: {type: object, additionalProperties: true, description: Simulated platform response; never verified cryptographically.}
+              validateNonce: {type: boolean}
+              requireMfa: {type: boolean}
+    FacebookSignInRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, credential]
+            properties:
+              email: {type: string, format: email}
+              credential: {type: object, additionalProperties: true, description: Simulated platform response; never verified cryptographically.}
+              requireMfa: {type: boolean}
+    RefreshSessionRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              rotateRefreshToken: {type: boolean}
+    MfaVerificationRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code]
+            properties:
+              code: {type: string}
+    EmailRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email]
+            properties:
+              email: {type: string, format: email}
+    RecoveryCompletionRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, code]
+            properties:
+              email: {type: string, format: email}
+              code: {type: string}
+    EmailVerificationRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              code: {type: [string, 'null']}
+    EmailChangeRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [newEmail]
+            properties:
+              newEmail: {type: string, format: email}
+    AgeAssuranceRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ageSignal]
+            properties:
+              ageSignal: {type: string, enum: [under-13, 13-15, 16-17, 18-plus, unknown]}
+    EmptyRequest:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+  responses:
+    IdentityApiResult:
+      description: Simulated error or non-success result.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/IdentityApiResult'}
+    SessionResponse:
+      description: Simulated endpoint result; fields are demonstration data only.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/SessionResponse'}
+    OperationResponse:
+      description: Simulated endpoint result; fields are demonstration data only.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OperationResponse'}
+    CodeResponse:
+      description: Simulated endpoint result; fields are demonstration data only.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CodeResponse'}
+    NonceResponse:
+      description: Simulated endpoint result; fields are demonstration data only.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/NonceResponse'}
+    PasskeyOptionsResponse:
+      description: Simulated endpoint result; fields are demonstration data only.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/PasskeyOptionsResponse'}
+    ProfileResponse:
+      description: Simulated endpoint result; fields are demonstration data only.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ProfileResponse'}
+    CapabilitiesResponse:
+      description: Simulated endpoint result; fields are demonstration data only.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CapabilitiesResponse'}
+  schemas:
+    IdentityApiResult:
+      type: object
+      required: [simulated, message]
+      properties:
+        simulated: {type: boolean, const: true}
+        message: {type: string}
+    SessionResponse:
+      allOf:
+        - {$ref: '#/components/schemas/IdentityApiResult'}
+        - type: object
+          properties:
+            authenticated: {type: boolean}
+            userId: {type: [string, 'null']}
+            sessionStatus: {type: string, enum: [anonymous, mfa_pending, authenticated, expired, revoked]}
+            requiresMfa: {type: boolean}
+            accessToken: {type: [string, 'null'], description: Fake lab token only; clients must not log or display the value.}
+            refreshToken: {type: [string, 'null'], description: Fake lab token only.}
+            expiresInSeconds: {type: [integer, 'null']}
+    OperationResponse:
+      allOf:
+        - {$ref: '#/components/schemas/IdentityApiResult'}
+        - type: object
+          properties:
+            userId: {type: [string, 'null']}
+            sessionStatus: {type: [string, 'null'], enum: [anonymous, mfa_pending, authenticated, expired, revoked]}
+    CodeResponse:
+      allOf:
+        - {$ref: '#/components/schemas/IdentityApiResult'}
+        - type: object
+          properties:
+            userId: {type: [string, 'null']}
+            challengeId: {type: [string, 'null']}
+            demoCode: {type: [string, 'null'], description: Fixed test value only.}
+    NonceResponse:
+      allOf:
+        - {$ref: '#/components/schemas/IdentityApiResult'}
+        - type: object
+          properties:
+            nonce: {type: [string, 'null']}
+    PasskeyOptionsResponse:
+      allOf:
+        - {$ref: '#/components/schemas/IdentityApiResult'}
+        - type: object
+          properties:
+            userId: {type: [string, 'null']}
+            webAuthn:
+              oneOf:
+                - {$ref: '#/components/schemas/RegistrationOptions'}
+                - {$ref: '#/components/schemas/AuthenticationOptions'}
+                - {type: 'null'}
+    ProfileResponse:
+      allOf:
+        - {$ref: '#/components/schemas/IdentityApiResult'}
+        - type: object
+          properties:
+            profile: {type: [object, 'null'], additionalProperties: {type: string}}
+    CapabilitiesResponse:
+      allOf:
+        - {$ref: '#/components/schemas/IdentityApiResult'}
+        - type: object
+          properties:
+            capabilities: {type: object, additionalProperties: {type: string}}
+    RegistrationOptions:
+      type: object
+      required: [challenge, rp, user, pubKeyCredParams]
+      properties:
+        challenge: {type: string, description: Base64url-encoded simulated challenge.}
+        rp: {type: object, properties: {id: {type: string}, name: {type: string}}}
+        user: {type: object, properties: {id: {type: string}, name: {type: string}, displayName: {type: string}}}
+        pubKeyCredParams:
+          type: array
+          items: {type: object, properties: {type: {type: string, const: public-key}, alg: {type: integer}}}
+        timeout: {type: integer}
+        attestation: {type: string}
+        userVerification: {type: string}
+    AuthenticationOptions:
+      type: object
+      required: [challenge]
+      properties:
+        challenge: {type: string, description: Base64url-encoded simulated challenge.}
+        timeout: {type: integer}
+        allowCredentials: {type: array, items: {type: object, additionalProperties: {type: string}}}
+        userVerification: {type: string}
