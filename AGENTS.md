@@ -20,3 +20,13 @@ Build an understandable hands-on lab for native mobile identity and CIAM. Prefer
 ## Durable project context
 
 Read [project state](docs/PROJECT_STATE.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), and the [OpenAPI contract](docs/api/openapi.yaml) before changing phase scope or API behavior. Keep the docs index and README current. The iOS implementation is deferred.
+
+## Specialist agents
+
+Project-scoped specialist profiles are available in `.codex/agents/`:
+
+- `code_reviewer` (`code-reviewer.toml`) — native Android/iOS code quality and simplicity reviews.
+- `security_reviewer` (`security-reviewer.toml`) — identity-security reviews and maintenance of `docs/SECURITY_GUIDANCE.md`.
+- `ui_designer` (`ui-designer.toml`) — native Android/iOS UI, accessibility, and usability reviews.
+
+This list is informational, not an instruction to delegate automatically. Invoke an agent by name when the user requests it.
