@@ -6,6 +6,7 @@ import dev.mobileidentitylab.data.remote.dto.*
 interface AuthenticationRepository {
     suspend fun register(request: CredentialsRequest): SessionResponse
     suspend fun login(request: CredentialsRequest): SessionResponse
+    suspend fun verifyEmail(request: EmailVerificationRequest): OperationResponse
     suspend fun getPasskeyRegistrationOptions(request: PasskeyOptionsRequest): PasskeyOptionsResponse
     suspend fun verifyPasskeyRegistration(request: PasskeyRegistrationVerificationRequest): OperationResponse
     suspend fun getPasskeyAuthenticationOptions(request: PasskeyOptionsRequest): PasskeyOptionsResponse

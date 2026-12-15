@@ -1,15 +1,16 @@
 openapi: 3.1.0
 info:
   title: Mobile Identity Lab API
-  version: 0.2.0
+  version: 0.3.0
   description: >-
-    Platform-neutral Phase 2 contract. Except /health, responses are deterministic
-    lab simulations and do not authenticate identities, verify signatures, issue
-    production credentials, or provide security guarantees. Lab controls are
-    available only when APP_ENV=development and LAB_CONTROLS_ENABLED=true.
+    Platform-neutral contract. Email registration, verification, login, sessions,
+    refresh and profile are implemented for local learning with in-memory account
+    state. Email delivery is simulated. Other identity flows are deterministic
+    stubs. This is not a production identity service. Lab controls are available
+    only when APP_ENV=development and LAB_CONTROLS_ENABLED=true.
 servers:
-  - url: http://localhost:8080
-    description: Local development server; use the development machine LAN IP on a physical device.
+  - url: https://localhost:8443
+    description: Local HTTPS through Caddy; use the development machine LAN IP on a physical device.
 tags:
   - name: Authentication
   - name: Passkeys
@@ -39,7 +40,7 @@ paths:
     post:
       tags: [Authentication]
       operationId: register
-      summary: Simulate email/password registration
+      summary: Register an in-memory account with a password hash and pending email verification
       requestBody: {$ref: '#/components/requestBodies/CredentialsRequest'}
       responses:
         '200': {$ref: '#/components/responses/SessionResponse'}
@@ -48,10 +49,23 @@ paths:
     post:
       tags: [Authentication]
       operationId: login
-      summary: Simulate email/password login
+      summary: Sign in with an email and password after email verification
       requestBody: {$ref: '#/components/requestBodies/CredentialsRequest'}
       responses:
         '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/auth/email/verify:
+    post:
+      tags: [Authentication]
+      operationId: verifyRegisteredEmail
+      summary: Complete the local account verification transition
+      description: >-
+        This learning flow returns a development code to the same authenticated app session.
+        It does not send email or prove mailbox access. Codes expire after ten minutes.
+      security: [{bearerAuth: []}]
+      requestBody: {$ref: '#/components/requestBodies/EmailVerificationRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OperationResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
   /api/v1/passkeys/registration/options:
     post:
@@ -119,7 +133,8 @@ paths:
     get:
       tags: [Session]
       operationId: getSession
-      summary: Read the in-memory simulated session
+      summary: Read the in-memory session for the bearer access token
+      security: [{bearerAuth: []}]
       responses:
         '200': {$ref: '#/components/responses/SessionResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
@@ -127,7 +142,7 @@ paths:
     post:
       tags: [Session]
       operationId: refreshSession
-      summary: Simulate access-token refresh and optional refresh-token rotation
+      summary: Refresh the access token and optionally rotate the refresh token
       requestBody: {$ref: '#/components/requestBodies/RefreshSessionRequest'}
       responses:
         '200': {$ref: '#/components/responses/SessionResponse'}
@@ -136,7 +151,8 @@ paths:
     post:
       tags: [Session]
       operationId: logout
-      summary: Revoke the simulated session
+      summary: Revoke the current in-memory session
+      security: [{bearerAuth: []}]
       requestBody: {$ref: '#/components/requestBodies/EmptyRequest'}
       responses:
         '200': {$ref: '#/components/responses/OperationResponse'}
@@ -190,7 +206,7 @@ paths:
     post:
       tags: [Account]
       operationId: verifyEmail
-      summary: Start or complete simulated email verification/change using demo code 123456
+      summary: Confirm a simulated email change with demo code 123456
       requestBody: {$ref: '#/components/requestBodies/EmailVerificationRequest'}
       responses:
         '200': {$ref: '#/components/responses/OperationResponse'}
@@ -217,7 +233,8 @@ paths:
     get:
       tags: [Profile]
       operationId: getProtectedProfile
-      summary: Read the in-memory profile when the stub session permits it
+      summary: Read the profile for a verified bearer session
+      security: [{bearerAuth: []}]
       responses:
         '200': {$ref: '#/components/responses/ProfileResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
@@ -262,6 +279,10 @@ paths:
         default: {$ref: '#/components/responses/IdentityApiResult'}
         '404': {description: Lab controls are disabled}
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
   requestBodies:
     CredentialsRequest:
       required: false
@@ -334,7 +355,9 @@ components:
         application/json:
           schema:
             type: object
+            required: [refreshToken]
             properties:
+              refreshToken: {type: string, writeOnly: true}
               rotateRefreshToken: {type: boolean}
     MfaVerificationRequest:
       required: false
@@ -398,17 +421,17 @@ components:
             type: object
   responses:
     IdentityApiResult:
-      description: Simulated error or non-success result.
+      description: Error or non-success result. The simulated flag identifies stub behavior.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/IdentityApiResult'}
     SessionResponse:
-      description: Simulated endpoint result; fields are demonstration data only.
+      description: Local email/session result. Credential fields are sensitive and must not be logged.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/SessionResponse'}
     OperationResponse:
-      description: Simulated endpoint result; fields are demonstration data only.
+      description: Operation result from either the local email flow or a simulated feature.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/OperationResponse'}
@@ -428,7 +451,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/PasskeyOptionsResponse'}
     ProfileResponse:
-      description: Simulated endpoint result; fields are demonstration data only.
+      description: Local protected profile or simulated account-linking result, depending on endpoint.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ProfileResponse'}
@@ -442,20 +465,22 @@ components:
       type: object
       required: [simulated, message]
       properties:
-        simulated: {type: boolean, const: true}
+        simulated: {type: boolean, description: True for stub endpoints and false for implemented local email/session endpoints.}
         message: {type: string}
     SessionResponse:
+      description: Local lab session result; access and refresh token values are sensitive and short-lived.
       allOf:
         - {$ref: '#/components/schemas/IdentityApiResult'}
         - type: object
           properties:
             authenticated: {type: boolean}
             userId: {type: [string, 'null']}
-            sessionStatus: {type: string, enum: [anonymous, mfa_pending, authenticated, expired, revoked]}
+            sessionStatus: {type: string, enum: [anonymous, email_verification_required, mfa_pending, authenticated, expired, revoked]}
             requiresMfa: {type: boolean}
-            accessToken: {type: [string, 'null'], description: Fake lab token only; clients must not log or display the value.}
-            refreshToken: {type: [string, 'null'], description: Fake lab token only.}
+            accessToken: {type: [string, 'null'], description: Opaque lab bearer credential; clients must not log or display the value.}
+            refreshToken: {type: [string, 'null'], description: Opaque lab refresh credential; clients must not log or display the value.}
             expiresInSeconds: {type: [integer, 'null']}
+            demoCode: {type: [string, 'null'], description: One-time email verification code returned only when APP_ENV=development.}
     OperationResponse:
       allOf:
         - {$ref: '#/components/schemas/IdentityApiResult'}
@@ -463,6 +488,7 @@ components:
           properties:
             userId: {type: [string, 'null']}
             sessionStatus: {type: [string, 'null'], enum: [anonymous, mfa_pending, authenticated, expired, revoked]}
+            demoCode: {type: [string, 'null'], description: Development-only email verification code where applicable.}
     CodeResponse:
       allOf:
         - {$ref: '#/components/schemas/IdentityApiResult'}

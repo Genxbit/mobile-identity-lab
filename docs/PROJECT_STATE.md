@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-**Phases 2 and 3 are complete; Phase 4 is next.** The Android Compose client and Ktor backend provide the planned identity learning surface with deterministic simulated behavior and a demo-oriented interface. The debug app was installed and the backend health check succeeded on a physical Pixel over the local Wi-Fi network. No authentication or provider integration is real.
+**Phases 2, 3, and 4 are complete.** The Android Compose app and Ktor backend provide the demo-oriented identity learning surface. Phase 4 adds a deliberately small, Ktor-managed email identity flow with Argon2id password hashes, local-only email verification codes, short-lived access tokens, rotating refresh tokens, logout, and a protected profile. Accounts and sessions are in-memory and disappear on server restart. Provider, passkey, MFA, recovery, email change, and age-assurance flows remain simulated. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
 
 ## Phase 2 delivered
 
@@ -17,10 +17,11 @@
 
 ## Security and simulation notes
 
-- Responses carry `simulated: true`. Passwords are neither stored nor validated; sign-in accepts known test email identifiers.
+- Implemented email registration/login and session endpoints return `simulated: false`. Passwords are Argon2id-hashed, and access/refresh tokens are opaque random values stored as hashes on the server. Account/session persistence, rate limiting, and real email delivery are out of scope.
+- Email verification is a ten-minute, one-time local account-state transition. The development code is returned to the same app session, so it does not prove mailbox access; no email is sent.
 - Passkey challenges are shaped for WebAuthn, but attestation, signatures, origin, and challenge binding are not verified.
 - Google/Facebook credentials are simulated and never validated with provider SDKs.
-- Tokens and demo codes are fake. Only the in-memory token selection retains a fake token pair during process life; DataStore and Keystore options are stubs.
+- Android holds real lab access/refresh tokens in memory only. DataStore and Keystore options remain stubs. Never use personal passwords or credentials.
 - The backend is not an OAuth/OIDC authorization server. See [architecture](ARCHITECTURE.md) for the future external-server + PKCE boundary.
 - Development-only backend controls require both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true`.
 
@@ -30,9 +31,13 @@
 
 See the [design reference](design/phase-3-android/README.md).
 
+## Phase 4 delivered
+
+**Ktor-managed local email identity.** This choice keeps the learning flow visible in the existing Ktor service and avoids introducing a CIAM service or an external provider SDK in this phase. The server is a local training implementation, not a production CIAM replacement. Android API traffic requires HTTPS through Caddy for local device testing. Persistent storage, email delivery, protected credential storage, and automatic refresh remain later work.
+
 ## Next phase
 
-**Phase 4 — Email identity and session foundation.** First select and document the identity implementation approach. Then plan the real email registration/login, verification, session issuance, refresh/rotation, HTTPS, and security-test boundaries. Keep the simulated implementation clearly identified until each real flow replaces it.
+**Phase 5 — Secure Android session handling.** Compare in-memory and DataStore storage, then implement Keystore-backed encryption; exercise manual, reactive, and proactive refresh behavior with the server token contracts.
 
 ## Related documents
 

@@ -1,0 +1,126 @@
+package dev.mobileidentitylab.server
+
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.RoutingContext
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+
+fun Route.identityRoutes(
+    simulatedService: IdentityOperationService,
+    emailIdentityService: EmailIdentityService,
+    labControlsEnabled: Boolean,
+) {
+    post("/api/v1/auth/register") {
+        respondIdentity { call.respond(emailIdentityService.register(call.receive<CredentialRequest>())) }
+    }
+    post("/api/v1/auth/login") {
+        respondIdentity { call.respond(emailIdentityService.login(call.receive<CredentialRequest>())) }
+    }
+    post("/api/v1/auth/email/verify") {
+        respondIdentity {
+            call.respond(emailIdentityService.verifyEmail(call.bearerToken(), call.receive<EmailVerificationRequest>()))
+        }
+    }
+    get("/api/v1/session") {
+        respondIdentity { call.respond(emailIdentityService.session(call.bearerToken())) }
+    }
+    post("/api/v1/session/refresh") {
+        respondIdentity { call.respond(emailIdentityService.refresh(call.receive<RefreshRequest>())) }
+    }
+    post("/api/v1/session/logout") {
+        respondIdentity { call.respond(emailIdentityService.logout(call.bearerToken())) }
+    }
+    get("/api/v1/profile") {
+        respondIdentity { call.respond(emailIdentityService.profile(call.bearerToken())) }
+    }
+
+    post("/api/v1/lab/session/expire") {
+        respondLabControl(labControlsEnabled) { call.respond(emailIdentityService.expire(call.bearerToken())) }
+    }
+    post("/api/v1/lab/session/revoke") {
+        respondLabControl(labControlsEnabled) { call.respond(emailIdentityService.logout(call.bearerToken())) }
+    }
+    post("/api/v1/lab/reset") {
+        respondLabControl(labControlsEnabled) {
+            simulatedService.reset()
+            call.respond(emailIdentityService.reset())
+        }
+    }
+
+    IdentityOperation.entries
+        .filterNot { it in EXPLICITLY_ROUTED_ACTIONS }
+        .forEach { action ->
+            if (action.method == "GET") {
+                get(action.path) { routeSimulatedAction(simulatedService, action, labControlsEnabled) }
+            } else {
+                post(action.path) { routeSimulatedAction(simulatedService, action, labControlsEnabled) }
+            }
+        }
+}
+
+private suspend fun RoutingContext.routeSimulatedAction(
+    service: IdentityOperationService,
+    action: IdentityOperation,
+    labControlsEnabled: Boolean,
+) {
+    if (action in LAB_ONLY_ACTIONS && !labControlsEnabled) {
+        call.respond(HttpStatusCode.NotFound, IdentityOperationResponse(message = "Lab controls are disabled"))
+    } else {
+        respondSimulatedAction(service, action)
+    }
+}
+
+private suspend fun RoutingContext.respondLabControl(
+    enabled: Boolean,
+    operation: suspend () -> Unit,
+) {
+    if (!enabled) call.respond(HttpStatusCode.NotFound, IdentityOperationResponse(message = "Lab controls are disabled"))
+    else respondIdentity(operation)
+}
+
+private suspend fun RoutingContext.respondIdentity(operation: suspend () -> Unit) {
+    try {
+        operation()
+    } catch (error: IdentityOperationRequestException) {
+        call.respond(
+            HttpStatusCode.fromValue(error.statusCode),
+            IdentityOperationResponse(simulated = false, message = error.message ?: "Invalid identity request"),
+        )
+    }
+}
+
+private suspend fun RoutingContext.respondSimulatedAction(
+    service: IdentityOperationService,
+    action: IdentityOperation,
+) {
+    try {
+        val request = if (action in NO_BODY_ACTIONS) IdentityOperationRequest()
+        else call.receive<IdentityOperationRequest>()
+        call.respond(service.execute(action, request))
+    } catch (error: IdentityOperationRequestException) {
+        call.respond(HttpStatusCode.BadRequest, IdentityOperationResponse(message = error.message ?: "Invalid identity operation request"))
+    }
+}
+
+private fun ApplicationCall.bearerToken(): String? =
+    request.headers["Authorization"]?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")
+
+private val EXPLICITLY_ROUTED_ACTIONS = setOf(
+    IdentityOperation.REGISTER,
+    IdentityOperation.LOGIN,
+    IdentityOperation.SESSION,
+    IdentityOperation.REFRESH,
+    IdentityOperation.LOGOUT,
+    IdentityOperation.PROFILE,
+    IdentityOperation.RESET,
+    IdentityOperation.EXPIRE_SESSION,
+    IdentityOperation.REVOKE_SESSION,
+)
+
+private val LAB_ONLY_ACTIONS = setOf(IdentityOperation.CAPABILITIES)
+
+private val NO_BODY_ACTIONS = setOf(IdentityOperation.SESSION, IdentityOperation.CAPABILITIES, IdentityOperation.PROFILE)

@@ -7,6 +7,7 @@ Use these documents as the persistent project context across work sessions:
 - [Phase 3 Android demo design](design/phase-3-android/README.md) — mockups, artwork, icons, and interaction decisions.
 - [Implementation roadmap](ROADMAP.md) — planned sequence for replacing stubs with real learning implementations.
 - [Feature implementation matrix](FEATURE_MATRIX.md) — current stubbed/real status.
+- [Security guidance and control matrix](SECURITY_GUIDANCE.md) — current security choices, evidence, and known gaps.
 - [Backend API contract](api/openapi.yaml) — OpenAPI description of the implemented Ktor endpoints.
 
 Update project state when a phase or meaningful checkpoint changes. Update architecture and API docs alongside code changes that alter those contracts. Keep `AGENTS.md` focused on durable working rules and pointers to these documents.

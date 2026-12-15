@@ -188,7 +188,15 @@ class StubIdentityOperationService : IdentityOperationService {
                 if (mfaRequired && !mfaPassed) fail("Complete MFA to access the protected profile")
                 IdentityOperationResponse(message = "Simulated protected profile returned", authenticated = true, userId = currentUser, sessionStatus = "authenticated", profile = mapOf("email" to (currentUser ?: ""), "displayName" to "Lab Test User"))
             }
-            IdentityOperation.CAPABILITIES -> IdentityOperationResponse(message = "Lab feature capabilities", capabilities = IdentityOperation.entries.associate { it.name.lowercase() to "stubbed" } + ("oidc_pkce" to "external-authorization-server-required"))
+            IdentityOperation.CAPABILITIES -> {
+                val implemented = setOf("register", "login", "session", "refresh", "logout", "email_verify", "profile")
+                IdentityOperationResponse(
+                    message = "Current lab feature capabilities",
+                    capabilities = IdentityOperation.entries.associate { action ->
+                        action.name.lowercase() to if (action.name.lowercase() in implemented) "implemented" else "stubbed"
+                    } + ("oidc_pkce" to "external-authorization-server-required"),
+                )
+            }
             IdentityOperation.RESET -> reset()
         }
     }
@@ -241,4 +249,7 @@ class StubIdentityOperationService : IdentityOperationService {
     private fun fail(message: String): Nothing = throw IdentityOperationRequestException(message)
 }
 
-class IdentityOperationRequestException(message: String) : RuntimeException(message)
+class IdentityOperationRequestException(
+    message: String,
+    val statusCode: Int = 400,
+) : RuntimeException(message)

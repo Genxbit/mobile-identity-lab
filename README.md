@@ -1,11 +1,11 @@
 # Mobile Identity Lab
 
-A hands-on native mobile identity and CIAM learning lab. The current Phase 2 skeleton provides an Android Compose identity lab and a Ktor API with deterministic in-memory stubs. **No authentication in this version is real.** Do not use real credentials or rely on simulated results for security decisions.
+A hands-on native mobile identity and CIAM learning lab. The Android Compose app uses a small Ktor-managed email identity flow for registration, email verification, login, sessions, refresh/rotation, logout and a protected profile. Accounts and sessions exist only in server memory and reset on restart. Other identity methods remain deterministic simulations. Use only disposable test accounts; this is a learning service, not a production identity system.
 
 ## Repository
 
-- `android/app/` — Kotlin, Compose, Hilt, Coroutines/StateFlow, Retrofit/OkHttp, Timber, one identity repository and use-case path.
-- `server/` — Kotlin/Ktor contract endpoints with a deterministic in-memory stub service.
+- `android/app/` — Kotlin, Compose, Hilt, Coroutines/StateFlow, Retrofit/OkHttp, Timber, and a responsibility-based identity repository/use-case path.
+- `server/` — Kotlin/Ktor API with in-memory email accounts/session state and explicit stubs for later identity phases.
 - `docs/` — architecture, roadmap, implementation matrix and OpenAPI 3.1 contract.
 - `ios/` — reserved for the future Swift/UIKit implementation.
 
@@ -14,6 +14,7 @@ A hands-on native mobile identity and CIAM learning lab. The current Phase 2 ske
 - A JDK supported by Gradle 9; Gradle daemon toolchain is configured to Java 25.
 - Android SDK platform 37.2 and platform tools.
 - Android Studio or an Android device for installing the app.
+- Caddy for local HTTPS on a physical Android device (`brew install caddy` on macOS).
 
 On macOS, if the SDK tools are not on your path:
 
@@ -24,44 +25,54 @@ export PATH="$ANDROID_HOME/platform-tools:$PATH"
 
 ## Start the server
 
-For the full local lab, explicitly enable development-only session reset, expiration, revocation, and capability routes:
+Start the Ktor API. It listens on `127.0.0.1:8080`, ready for the local Caddy HTTPS proxy:
 
 ```sh
-APP_ENV=development LAB_CONTROLS_ENABLED=true ./gradlew :server:run
+APP_ENV=development ./gradlew :server:run
 ```
 
-The server listens on port 8080 by default. Check it from another terminal:
+Check the health endpoint locally over HTTP (this local server-to-proxy hop carries no app credentials):
 
 ```sh
 curl http://localhost:8080/health
 ```
 
-Expected response: `{"status":"ok"}`. Both the development environment and controls flag are required to expose lab controls; never set these for a deployed environment.
+Expected response: `{"status":"ok"}`. `APP_ENV=development` exposes the local verification code. Add `LAB_CONTROLS_ENABLED=true` only when you need the lab reset/expire/revoke tools; those controls can delete accounts or sessions and are reachable to devices on the trusted LAN. Use disposable test data and disable them when finished. Never enable them on a deployed service or an untrusted network.
 
-## Run on an Android emulator
+## Local HTTPS with Caddy
 
-The default app URL is `http://10.0.2.2:8080`. With the server running, build and install:
-
-```sh
-./gradlew :android:app:installDebug
-```
-
-Open **Mobile Identity Lab**, choose a method and try its actions. Test-only MFA and recovery flows use the displayed code `123456`.
-
-## Run on a physical Pixel over Wi-Fi
-
-Connect the device with USB debugging enabled and accept its prompt. Put the Pixel and development machine on the same Wi-Fi network. Start the server as above. In another terminal, pass the Mac's current Wi-Fi IPv4 address to Gradle (commonly interface `en0`):
+Caddy provides free local HTTPS using its own local certificate authority. This is for development and testing; public deployments should use a publicly trusted certificate. Reserve the development Mac's Wi-Fi IP in the router so the address stays stable. In another terminal, install Caddy and start the checked-in reverse-proxy config:
 
 ```sh
-API_HOST=$(ipconfig getifaddr en0)
-./gradlew :android:app:installDebug "-PapiBaseUrl=http://${API_HOST}:8080"
+brew install caddy
+export MAC_LAN_IP="$(ipconfig getifaddr en0)"
+caddy run --config docs/dev/Caddyfile
 ```
 
-No `adb reverse` is needed. If the device cannot connect, check the macOS firewall and Wi-Fi client isolation settings. Rebuild with the current address if the network assigns a new IP. On Linux or Windows, find the machine's Wi-Fi IPv4 address with the operating system's network tools and pass it in the same `-PapiBaseUrl` format.
+The proxy serves HTTPS on port 8443 and forwards to Ktor on loopback port 8080. The debug Android app trusts user-installed certificate authorities for all HTTPS hosts, while retaining normal certificate and hostname checks. Install only a trusted development CA, keep the app in debug, and remove the user CA after testing. To trust Caddy on the Pixel or emulator, copy its public root certificate to the device and install it as a CA certificate:
+
+```sh
+adb push "$HOME/Library/Application Support/Caddy/pki/authorities/local/root.crt" /sdcard/Download/caddy-local-root.crt
+```
+
+On the Pixel, open **Settings → Security & privacy → More security settings → Encryption & credentials → Install a certificate → CA certificate**, and choose the downloaded file. Android may require setting a screen lock first. The root certificate and Caddy private data stay on your machine; do not add them to the repository. The app trusts user CAs only in debug builds and still validates that the certificate matches the URL's IP address.
+
+## Run on Android
+
+For an emulator, the Caddy config includes the emulator host alias `10.0.2.2`; the default URL is `https://10.0.2.2:8443`. For a physical Pixel, set the Mac's Wi-Fi address as the hostname used by both Caddy and Android. Build and install:
+
+```sh
+export MAC_LAN_IP="$(ipconfig getifaddr en0)"
+./gradlew :android:app:installDebug "-PapiBaseUrl=https://${MAC_LAN_IP}:8443"
+```
+
+No `adb reverse` is needed. Open **Mobile Identity Lab** and use a disposable email plus a password of at least 15 characters. Registration creates a pending local account; use the Email verification Explore flow and its development-only code. This code is returned to the same app session, so it demonstrates an account-state transition and does not prove mailbox access. Login and protected profile access require the transition to complete. The server stores only an Argon2id password hash, but all account/session data is in memory and is lost when the process restarts.
 
 ### Try the complete skeleton
 
-Use a made-up address such as `learner@example.test` and any throwaway password. Register with email/password, then request the protected profile. Try the passkey registration and authentication options to see the WebAuthn-shaped contract and simulated assertion. Google/Facebook actions show how the platform stub feeds the backend contract; the provider never validates a real account. OIDC reports that an external authorization server is not configured.
+Lab reset, forced expiry, revocation, and capability routes are disabled by default. To use them, stop the server and restart it with `APP_ENV=development LAB_CONTROLS_ENABLED=true ./gradlew :server:run`. Keep this enabled only on a trusted private network with disposable accounts; any device that can reach the Mac's port 8443 can use these development controls.
+
+Try the passkey registration and authentication options to see the WebAuthn-shaped contract and simulated assertion. Google/Facebook actions show how the platform stub feeds the backend contract; the provider never validates a real account. OIDC reports that an external authorization server is not configured.
 
 Enroll MFA, create a challenge, and verify with the displayed demo code `123456`. Try recovery, email verification/change, and the Age Signals account stub. Select **Expire session** or **Revoke session**, then observe protected-profile and refresh behavior. **Reset lab** clears the in-memory server account/session state. The server process must remain running during these exercises.
 
@@ -73,11 +84,11 @@ Enroll MFA, create a challenge, and verify with the displayed demo code `123456`
 
 ## Lab boundaries
 
-- Email/password uses in-memory test account identifiers; the stub does not store or validate passwords.
+- Email/password uses Argon2id password hashes and opaque in-memory sessions, but has no durable database, rate limiting, production email delivery, or deployment hardening. The verification code is returned only while `APP_ENV=development` is set.
 - Passkey options resemble WebAuthn DTOs, but no authenticator, attestation, origin, or signature verification runs.
 - Google and Facebook results are simulated and provider tokens are not validated.
 - OAuth/OIDC with PKCE must use a real external authorization server and a native OIDC client in a later phase. This backend is not an authorization server.
-- Token-storage choices other than in-memory are labeled stubs and do not persist tokens. Even in-memory tokens are fake lab values.
-- HTTP and cleartext are for local development only; cleartext is enabled only in the debug Android manifest.
+- Token-storage choices other than in-memory are labeled stubs and do not persist tokens. In-memory tokens are real bearer credentials for this local lab and must still be kept private.
+- Android API calls require HTTPS. Cleartext traffic is disabled; the debug app accepts user-installed CAs for the local Caddy setup. Other provider, passkey, recovery, MFA, and age assurance flows remain simulated.
 
 See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), and [API contract](docs/api/openapi.yaml). Follow [AGENTS.md](AGENTS.md) when extending the lab.

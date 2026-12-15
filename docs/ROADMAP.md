@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phase 2 established the complete learning surface with simulated behavior. Phase 3 made that surface demo-oriented. Later phases replace one implementation slice at a time. Update the [feature matrix](FEATURE_MATRIX.md) only after a real implementation and its tests are complete.
+Phase 2 established the complete learning surface with simulated behavior. Phase 3 made that surface demo-oriented. Phase 4 implements only the email identity and session foundation; other feature slices stay simulated until their roadmap phase. Keep future changes within the named phase, and update the [feature matrix](FEATURE_MATRIX.md) when implementation and tests are complete.
 
 ## Phase 2 — Complete lab skeleton (complete)
 
@@ -20,14 +20,16 @@ Phase 2 established the complete learning surface with simulated behavior. Phase
 - Added screen-level Compose previews, split route/screen/page/component responsibilities, centralized screen copy in Android resources, and applied a shared Material theme.
 - Kept the top app bar responsive to scroll and the main navigation available while scrolling.
 
-## Phase 4 — Email identity and session foundation (next)
+## Phase 4 — Email identity and session foundation (complete)
 
-- Before implementation, decide whether to use an established identity provider or a deliberately scoped server-side identity implementation; document the choice and its learning tradeoffs.
-- Define the real registration, login, email verification, and session boundaries while preserving the current API's platform-neutral shape where practical.
-- Plan password policy, session issuance, refresh and rotation semantics, HTTPS for credential flows, and corresponding contract/security tests.
-- Replace simulated email registration/login incrementally. Do not silently fall back to the simulated path.
+- Selected a deliberately scoped Ktor-managed identity path to keep the phase aligned with the lab roadmap and avoid additional CIAM/provider integrations.
+- Added Argon2id password hashing, local in-memory account state, a one-time email verification transition, opaque access/refresh tokens, refresh rotation, logout, and a bearer-protected profile.
+- Added Caddy local HTTPS guidance and Android network security configuration. Android cleartext requests are rejected.
+- Email delivery is simulated by exposing the one-time verification code only in local development. No database, rate limiting, external email service, or production deployment support was added.
+- Kept passkeys, federated providers, OIDC/PKCE, MFA, recovery, email changes, and age assurance as explicit stubs.
+- Added backend tests for registration/login, verification, protected profile, refresh rotation, and logout; Android repository/use-case behavior and app build checks remain part of the phase.
 
-## Phase 5 — Secure Android session handling
+## Phase 5 — Secure Android session handling (next)
 
 - Implement in-memory and DataStore storage comparisons, then Keystore-backed encryption with Android security APIs.
 - Implement manual, reactive and proactive refresh behavior and verify rotation/replay/error cases.

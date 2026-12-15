@@ -1,8 +1,19 @@
 package dev.mobileidentitylab.data.repository
 
+import com.google.gson.Gson
 import java.io.IOException
+import retrofit2.Response
 
-internal fun <T : Any> retrofit2.Response<T>.requireBody(): T {
-    if (!isSuccessful) throw IOException("Identity lab request failed with HTTP ${code()}")
+internal class ApiResponseException(message: String) : IOException(message)
+
+private data class ApiErrorResponse(val message: String? = null)
+
+internal fun <T : Any> Response<T>.requireBody(): T {
+    if (!isSuccessful) {
+        val apiMessage = runCatching {
+            errorBody()?.string()?.let { Gson().fromJson(it, ApiErrorResponse::class.java)?.message }
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+        throw ApiResponseException(apiMessage ?: "The server returned HTTP ${code()}.")
+    }
     return body() ?: throw IOException("Identity lab returned an empty response")
 }

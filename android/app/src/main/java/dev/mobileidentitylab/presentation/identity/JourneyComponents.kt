@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -98,27 +97,8 @@ internal fun TestEmailField(email: String, onEmail: (String) -> Unit, enabled: B
 }
 
 @Composable
-internal fun DemoError(message: String, connectionSettings: () -> Unit) {
+internal fun DemoError(message: String) {
     Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
-    TextButton(onClick = connectionSettings) { Text(stringResource(R.string.connection_settings)) }
-}
-
-@Composable
-internal fun HowItWorked(description: String, label: String? = null) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-    Row(
-        Modifier.fillMaxWidth()
-            .selectable(selected = expanded, role = Role.Button, onClick = { expanded = !expanded })
-            .heightIn(min = 60.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label ?: stringResource(R.string.how_this_worked), Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        Icon(painterResource(R.drawable.ic_demo_expand), contentDescription = null,
-            modifier = Modifier.rotate(if (expanded) 180f else 0f))
-    }
-    if (expanded) Text(description, Modifier.padding(bottom = 16.dp))
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 }
 
 @Composable

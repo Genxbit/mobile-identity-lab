@@ -33,7 +33,7 @@ The sign-in journey board is the visual reference for the Home, method chooser, 
 - Offer **Continue verification** while MFA is pending. Reveal protected profile data after the protected profile request succeeds. Passkey setup and account recovery each lead to a separate sign-in step.
 - Keep each Explore destination on its own focused screen. Use the same card, icon tile, input, and primary action patterns across passkey setup, MFA, recovery, email management, and age signals.
 - Follow the **Session actions** and **Session states** boards for signed-out, active, expired, revoked, and MFA-pending states. Offer refresh where applicable and keep **Sign in again** available because the current stub rejects refresh once inactive. Keep refresh strategy, rotation, storage, forced expiry and revocation, and local credential clearing under **Session experiments**.
-- Keep simulated outcomes visible. Age Signals uses a neutral icon and reports that no age decision was made. Technical details and sanitized events can appear under **How this worked** or in Developer tools.
+- Keep simulated outcomes visible. Age Signals uses a neutral icon and reports that no age decision was made. Technical details and sanitized events stay in Developer tools.
 - Use standard Material controls, text and icons together for status, and 48 dp minimum touch targets. Plan Compose previews for compact screens, large text, loading, connection failure, and MFA. With reduced motion, show the card state change immediately.
 
 The PNGs are design references. The [roadmap](../../ROADMAP.md) defines Phase 3 scope.

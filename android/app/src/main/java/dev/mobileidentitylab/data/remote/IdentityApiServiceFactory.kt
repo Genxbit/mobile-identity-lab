@@ -34,14 +34,20 @@ class RetrofitIdentityApiServiceFactory @Inject constructor(
 @Singleton
 class IdentityApiProvider @Inject constructor(
     private val factory: RetrofitIdentityApiServiceFactory,
+    private val authorizationInterceptor: BackendAuthorizationInterceptor,
     @Named("api_base_url") baseUrl: String,
 ) {
     @Volatile private var services = factory.create(baseUrl.trimEnd('/'))
 
+    init {
+        authorizationInterceptor.configureBackend(baseUrl)
+    }
+
     fun services(): IdentityApiServices = services
 
     fun configureBaseUrl(baseUrl: String) {
-        require(baseUrl.startsWith("http://") || baseUrl.startsWith("https://")) { "Backend URL must use HTTP or HTTPS" }
+        require(baseUrl.startsWith("https://")) { "The Android client requires HTTPS for backend requests" }
+        authorizationInterceptor.configureBackend(baseUrl)
         services = factory.create(baseUrl.trimEnd('/'))
     }
 }

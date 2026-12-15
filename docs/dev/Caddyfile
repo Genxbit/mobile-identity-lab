@@ -1,0 +1,4 @@
+localhost:8443, {$MAC_LAN_IP}:8443, 10.0.2.2:8443 {
+	tls internal
+	reverse_proxy 127.0.0.1:8080
+}

@@ -40,7 +40,7 @@ data class FacebookSignInRequest(
     val credential: Map<String, Any?>,
     val requireMfa: Boolean = false,
 )
-data class RefreshSessionRequest(val rotateRefreshToken: Boolean = true)
+data class RefreshSessionRequest(val rotateRefreshToken: Boolean = true, val refreshToken: String? = null)
 data class AgeAssuranceRequest(val ageSignal: String)
 
 data class SessionResponse(
@@ -53,6 +53,7 @@ data class SessionResponse(
     val accessToken: String? = null,
     val refreshToken: String? = null,
     val expiresInSeconds: Long? = null,
+    val demoCode: String? = null,
 ) : IdentityApiResult
 
 data class OperationResponse(

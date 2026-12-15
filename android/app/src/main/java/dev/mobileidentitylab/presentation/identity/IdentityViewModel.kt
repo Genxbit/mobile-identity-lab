@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.mobileidentitylab.BuildConfig
 import dev.mobileidentitylab.R
+import dev.mobileidentitylab.data.repository.ApiResponseException
 import dev.mobileidentitylab.data.remote.dto.*
 import dev.mobileidentitylab.domain.auth.OidcAuthorizationResult
 import dev.mobileidentitylab.domain.auth.OidcPkceClient
@@ -40,6 +41,7 @@ data class IdentityUiState(
     val backendMessage: String = "",
     val isLoading: Boolean = false,
     val operationFailed: Boolean = false,
+    val operationErrorMessage: String? = null,
     val message: String = "",
     val session: SessionSnapshot = SessionSnapshot(),
     val method: AuthenticationMethod = AuthenticationMethod.EMAIL_PASSWORD,
@@ -58,11 +60,11 @@ data class IdentityUiState(
 ) {
     companion object {
         val DEFAULT_FEATURES = mapOf(
-            "email_password" to "stubbed", "passkeys" to "stubbed", "google_sign_in" to "stubbed",
+            "email_password" to "implemented", "passkeys" to "stubbed", "google_sign_in" to "stubbed",
             "facebook_login" to "stubbed", "oidc_pkce" to "external-authorization-server-required",
             "token_storage" to "stubbed", "refresh_rotation" to "stubbed", "mfa" to "stubbed",
             "account_recovery" to "stubbed", "email_management" to "stubbed", "age_assurance" to "stubbed",
-            "protected_profile" to "stubbed",
+            "protected_profile" to "implemented", "session" to "implemented", "refresh" to "implemented",
         )
     }
 }
@@ -110,21 +112,32 @@ class IdentityViewModel @Inject constructor(
     }
 
     fun configureBackendUrl(url: String) {
-        try {
-            require(url.startsWith("http://") || url.startsWith("https://"))
-            developerToolsRepository.configureBaseUrl(url)
-            mutableUiState.update {
-                if (it.backendUrl == url.trimEnd('/')) it
-                else it.copy(
-                    backendUrl = url.trimEnd('/'),
-                    protectedProfile = null,
-                    demoPasskeyEmail = null,
-                    backendMessage = context.getString(R.string.not_checked_yet),
-                )
-            }
-            event(context.getString(R.string.backend_url_updated))
-        } catch (_: IllegalArgumentException) {
+        if (!url.startsWith("https://")) {
             mutableUiState.update { it.copy(message = context.getString(R.string.invalid_backend_url)) }
+            return
+        }
+        val normalizedUrl = url.trimEnd('/')
+        val originChanged = mutableUiState.value.backendUrl != normalizedUrl
+        viewModelScope.launch {
+            try {
+                if (originChanged) {
+                    proactiveRefresh?.cancel()
+                    sessionManager.clear()
+                }
+                developerToolsRepository.configureBaseUrl(normalizedUrl)
+                mutableUiState.update {
+                    if (it.backendUrl == normalizedUrl) it
+                    else it.copy(
+                        backendUrl = normalizedUrl,
+                        protectedProfile = null,
+                        demoPasskeyEmail = null,
+                        backendMessage = context.getString(R.string.not_checked_yet),
+                    )
+                }
+                event(context.getString(R.string.backend_url_updated))
+            } catch (_: IllegalArgumentException) {
+                mutableUiState.update { it.copy(message = context.getString(R.string.invalid_backend_url)) }
+            }
         }
     }
 
@@ -205,7 +218,9 @@ class IdentityViewModel @Inject constructor(
         }
     }
 
-    fun logout() = submit(context.getString(R.string.logout_action)) { sessionRepository.logout() }
+    fun logout() = submit(context.getString(R.string.logout_action)) {
+        try { sessionRepository.logout() } finally { sessionManager.clear() }
+    }
     fun expireSession() = submit(context.getString(R.string.session_expiration_action)) { developerToolsRepository.expireSession() }
     fun revokeSession() = submit(context.getString(R.string.session_revocation_action)) { developerToolsRepository.revokeSession() }
     fun prepareDemoVerification() = submit(context.getString(R.string.get_demo_code_action), onResult = { result ->
@@ -219,8 +234,33 @@ class IdentityViewModel @Inject constructor(
     fun completeAccountRecovery(email: String, code: String) = submit(context.getString(R.string.recovery_completion_action)) {
         accountRepository.completeAccountRecovery(RecoveryCompletionRequest(email, code))
     }
-    fun startEmailVerification() = submit(context.getString(R.string.email_verification_action)) { accountRepository.verifyEmail(EmailVerificationRequest()) }
-    fun verifyEmail(code: String) = submit(context.getString(R.string.email_verification_action)) { accountRepository.verifyEmail(EmailVerificationRequest(code)) }
+    fun startEmailVerification() = submit(context.getString(R.string.email_verification_action)) {
+        val request = EmailVerificationRequest()
+        if (uiState.value.session.needsEmailVerification) authenticationRepository.verifyEmail(request)
+        else accountRepository.verifyEmail(request)
+    }
+
+    fun verifyEmail(code: String) = submit(context.getString(R.string.email_verification_action)) {
+        val pendingRegistration = uiState.value.session.needsEmailVerification
+        val result = if (pendingRegistration) {
+            authenticationRepository.verifyEmail(EmailVerificationRequest(code))
+        } else {
+            accountRepository.verifyEmail(EmailVerificationRequest(code))
+        }
+        if (pendingRegistration) {
+            sessionManager.acceptSession(
+                SessionResponse(
+                    simulated = false,
+                    message = result.message,
+                    authenticated = true,
+                    userId = uiState.value.session.userId,
+                    sessionStatus = "authenticated",
+                ),
+                uiState.value.tokenStorage,
+            )
+        }
+        result
+    }
     fun requestEmailChange(newEmail: String) = submit(context.getString(R.string.email_change_action)) { accountRepository.requestEmailChange(EmailChangeRequest(newEmail)) }
     fun testAgeAssurance(ageSignal: String) = submit(context.getString(R.string.age_assurance_link_action)) { accountRepository.linkAgeAssuranceAccount(AgeAssuranceRequest(ageSignal)) }
     fun loadCapabilities() = submit(context.getString(R.string.lab_capabilities_action)) { developerToolsRepository.getCapabilities() }
@@ -237,7 +277,7 @@ class IdentityViewModel @Inject constructor(
         }
     }
 
-    fun clearOperationError() = mutableUiState.update { it.copy(operationFailed = false) }
+    fun clearOperationError() = mutableUiState.update { it.copy(operationFailed = false, operationErrorMessage = null) }
 
     private fun <T : IdentityApiResult> submit(
         label: String,
@@ -246,12 +286,13 @@ class IdentityViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             if (uiState.value.isLoading) return@launch
-            mutableUiState.update { it.copy(isLoading = true, operationFailed = false) }
+            mutableUiState.update { it.copy(isLoading = true, operationFailed = false, operationErrorMessage = null) }
             try {
                 val result = operation()
                 when (result) {
                     is SessionResponse -> {
                         sessionManager.acceptSession(result, uiState.value.tokenStorage)
+                        result.demoCode?.let { code -> mutableUiState.update { it.copy(demoCode = code) } }
                         if (result.authenticated) scheduleProactiveRefresh()
                     }
                     is OperationResponse -> {
@@ -275,6 +316,8 @@ class IdentityViewModel @Inject constructor(
                 ))
             } catch (cancellation: CancellationException) {
                 throw cancellation
+            } catch (error: ApiResponseException) {
+                failed(label, error.message)
             } catch (_: Exception) {
                 failed(label)
             } finally {
@@ -298,10 +341,14 @@ class IdentityViewModel @Inject constructor(
         }
     }
 
-    private fun failed(label: String) {
+    private fun failed(label: String, errorMessage: String? = null) {
         Timber.w(context.getString(R.string.identity_operation_failed_log, label))
         mutableUiState.update {
-            it.copy(operationFailed = true, message = context.getString(R.string.operation_failed_message, label))
+            it.copy(
+                operationFailed = true,
+                operationErrorMessage = errorMessage,
+                message = context.getString(R.string.operation_failed_message, label),
+            )
         }
         event(context.getString(R.string.operation_failed_event, label))
     }

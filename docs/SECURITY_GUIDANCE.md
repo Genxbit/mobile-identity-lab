@@ -17,8 +17,9 @@ date it was checked.
 
 ## Current project context
 
-The project state identifies Phase 2 as complete and Phase 3 as a demo-oriented
-Android UI phase. Authentication and provider behavior are simulated. Do not
+The project has completed Phase 4. Email/password and session endpoints use a
+local Ktor implementation with in-memory account/session state. Email delivery,
+other identity methods, and provider verification remain simulated. Do not
 describe a simulated control as effective security protection.
 
 ## Matrix conventions
@@ -42,6 +43,10 @@ as a compliance certification.
 
 | Control/domain | Source (title, version, link) | Roadmap phase | Expected behavior | Status | Evidence or gap | Last reviewed |
 |---|---|---|---|---|---|---|
-
-No controls have been assessed in this document yet. Add rows after source and
-repository evidence have been reviewed.
+| Password storage | [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), checked 2026-12-15 | 4 | Store passwords only with a salted, adaptive password hash | Implemented for the local learning service | `InMemoryEmailIdentityService` uses Argon2id at 19 MiB, t=2, p=1; users/hashes are in memory and disappear at restart. No production hardening claim. | 2026-12-15 |
+| Password length and authentication errors | [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), checked 2026-12-15; [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html), checked 2026-12-15 | 4 | Use a 15-character minimum for single-factor passwords and generic authentication errors | Partially implemented | The server enforces 15 Unicode code points and uses a generic login error. Registration still returns a conflict for an existing email; password blocklists and rate limiting are absent. This is local-only. | 2026-12-15 |
+| Android transport security | [Android Network Security Configuration](https://developer.android.com/privacy-and-security/security-config), checked 2026-12-15 | 4 | Require TLS and keep custom CA trust limited to debug | Implemented with a debug-only trust caveat | Cleartext disabled; debug overrides trust every user-installed CA for HTTPS, not only Caddy's CA. Hostname checks remain enabled. README warns to remove development CAs after testing. | 2026-12-15 |
+| Session token handling | [OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), checked 2026-12-15 | 4–5 | Use unpredictable session credentials, expire them, rotate refresh credentials, and keep client tokens protected | Partially implemented | Server issues opaque random tokens, stores token hashes, expires sessions, and rejects a reused rotated token. Reuse does not revoke the active session family; Android uses in-memory storage only. Persistence and broader replay/race tests remain future work. | 2026-12-15 |
+| Local development TLS | [Caddy TLS internal issuer](https://caddyserver.com/docs/caddyfile/directives/tls), checked 2026-12-15 | 4 | Trust local CA only on intentionally configured development clients | Implemented for documented local setup | Caddy configuration is in `docs/dev/Caddyfile`; its private CA material is machine-local and ignored. Pixel user trust setup and debug-wide user-CA caveat are documented in README. | 2026-12-15 |
+| Email verification delivery | No email provider selected | 4, 8 | Deliver a short-lived, single-use verification challenge out of band | Simulated | Code is returned to the same app session and is not proof of mailbox possession. Local transition expires after ten minutes and is single-use. No real email or verification-attempt limit is implemented. | 2026-12-15 |
+| Provider/passkey/OIDC verification | Relevant standards and SDK guidance to be reviewed in their implementation phases | 6–7 | Verify assertions, provider credentials, and OAuth/OIDC protocol values with established libraries | Simulated | Existing endpoint shapes are demos only; no signature, origin, provider token, or OIDC verification is performed. | 2026-12-15 |

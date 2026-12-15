@@ -46,6 +46,9 @@ internal enum class DemoPage {
 internal val SessionSnapshot.needsVerification
     get() = requiresMfa || status == "mfa_pending"
 
+internal val SessionSnapshot.needsEmailVerification
+    get() = status == "email_verification_required"
+
 internal val SessionSnapshot.canOpenProfile
     get() = authenticated && !needsVerification
 
@@ -69,6 +72,7 @@ internal fun IdentityScreen(
 
     val shownPage = if (page == DemoPage.SignIn) {
         when {
+            state.session.needsEmailVerification -> DemoPage.VerifyEmail
             state.session.needsVerification -> DemoPage.Verify
             state.session.canOpenProfile -> DemoPage.SignedIn
             else -> DemoPage.SignIn
@@ -97,7 +101,8 @@ internal fun IdentityScreen(
             DemoPage.Profile -> profileReturn
             DemoPage.Methods, DemoPage.Explore, DemoPage.Session -> DemoPage.Home
             DemoPage.Panel -> panelReturn
-            DemoPage.ChangeEmail, DemoPage.VerifyEmail -> DemoPage.ManageEmail
+            DemoPage.ChangeEmail -> DemoPage.ManageEmail
+            DemoPage.VerifyEmail -> if (state.session.needsEmailVerification) DemoPage.Home else DemoPage.ManageEmail
             DemoPage.PasskeySetup, DemoPage.ProtectAccount, DemoPage.Recovery,
             DemoPage.ManageEmail, DemoPage.AgeSignals -> DemoPage.Explore
             DemoPage.SignIn -> DemoPage.Methods
@@ -200,7 +205,6 @@ internal fun IdentityScreen(
                         goTo(DemoPage.Profile)
                         actions.loadProtectedProfile()
                     },
-                    openConnectionSettings = { openPanel(DeveloperToolPanel.Backend) },
                     openPanel = ::openPanel,
                     openExplorePage = ::goTo,
                     openPasskeySetup = { goTo(DemoPage.PasskeySetup) },

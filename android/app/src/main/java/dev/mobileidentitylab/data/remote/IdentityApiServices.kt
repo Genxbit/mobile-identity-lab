@@ -10,6 +10,7 @@ import retrofit2.http.POST
 interface AuthenticationApi {
     @POST("api/v1/auth/register") suspend fun register(@Body request: CredentialsRequest): Response<SessionResponse>
     @POST("api/v1/auth/login") suspend fun login(@Body request: CredentialsRequest): Response<SessionResponse>
+    @POST("api/v1/auth/email/verify") suspend fun verifyEmail(@Body request: EmailVerificationRequest): Response<OperationResponse>
 }
 
 interface PasskeyApi {

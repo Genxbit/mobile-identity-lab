@@ -9,6 +9,7 @@ Build an understandable hands-on lab for native mobile identity and CIAM. Prefer
 - Keep one coherent Android identity architecture and implement incrementally.
 - Keep simulated behavior explicitly labeled; never imply that stubs verify identities, signatures, or tokens.
 - Never log passwords, tokens, authorization codes, credential assertions, or recovery/MFA codes. Use only test accounts.
+- Require HTTPS for Android API traffic. Keep cleartext disabled, and use the documented Caddy local-CA workflow for physical-device development.
 - Keep lab-only routes disabled unless both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true` are explicitly set for local development.
 - Do not silently fall back from a future real authenticator to a stub.
 - Prefer real platform APIs and established security libraries when a feature's real implementation phase begins.
@@ -19,7 +20,7 @@ Build an understandable hands-on lab for native mobile identity and CIAM. Prefer
 
 ## Durable project context
 
-Read [project state](docs/PROJECT_STATE.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), and the [OpenAPI contract](docs/api/openapi.yaml) before changing phase scope or API behavior. Keep the docs index and README current. The iOS implementation is deferred.
+Read [project state](docs/PROJECT_STATE.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), [security guidance](docs/SECURITY_GUIDANCE.md), and the [OpenAPI contract](docs/api/openapi.yaml) before changing phase scope or API behavior. Keep the docs index and README current. The iOS implementation is deferred.
 
 ## Specialist agents
 

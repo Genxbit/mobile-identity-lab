@@ -11,6 +11,8 @@ import javax.inject.Singleton
 interface TokenStorage {
     suspend fun save(accessToken: String?, refreshToken: String?, mode: TokenStorageMode): String
     suspend fun clear()
+    fun accessToken(): String?
+    fun refreshToken(): String?
 }
 
 interface SessionManager {
@@ -31,13 +33,22 @@ data class SessionSnapshot(
 
 @Singleton
 class InMemoryTokenStorage @Inject constructor() : TokenStorage {
+    private val lock = Any()
     private var memoryTokens: Pair<String?, String?>? = null
-    override suspend fun save(accessToken: String?, refreshToken: String?, mode: TokenStorageMode): String = when (mode) {
-        TokenStorageMode.IN_MEMORY -> { memoryTokens = accessToken to refreshToken; "Tokens held in app memory (simulated lab tokens)" }
-        TokenStorageMode.DATASTORE -> { memoryTokens = null; "DataStore adapter is a stub; tokens were not persisted" }
-        TokenStorageMode.KEYSTORE_ENCRYPTED_DATASTORE -> { memoryTokens = null; "Keystore encrypted DataStore adapter is a stub; tokens were not persisted" }
+    override suspend fun save(accessToken: String?, refreshToken: String?, mode: TokenStorageMode): String = synchronized(lock) {
+        when (mode) {
+            TokenStorageMode.IN_MEMORY -> {
+                val current = memoryTokens
+                memoryTokens = (accessToken ?: current?.first) to (refreshToken ?: current?.second)
+                "Tokens held in app memory"
+            }
+            TokenStorageMode.DATASTORE -> { memoryTokens = null; "DataStore adapter is a stub; tokens were not persisted" }
+            TokenStorageMode.KEYSTORE_ENCRYPTED_DATASTORE -> { memoryTokens = null; "Keystore encrypted DataStore adapter is a stub; tokens were not persisted" }
+        }
     }
-    override suspend fun clear() { memoryTokens = null }
+    override suspend fun clear() = synchronized(lock) { memoryTokens = null }
+    override fun accessToken(): String? = synchronized(lock) { memoryTokens?.first }
+    override fun refreshToken(): String? = synchronized(lock) { memoryTokens?.second }
 }
 
 @Singleton

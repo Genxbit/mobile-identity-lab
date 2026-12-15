@@ -66,7 +66,6 @@
     <string name="confirm_recovery">Confirm recovery</string>
     <string name="confirm_the_change_with_the_demo_code">Confirm the change with the demo code.</string>
     <string name="confirm_your_demo_email_address">Confirm your demo email address.</string>
-    <string name="connection_settings">Connection settings</string>
     <string name="continue_action">Continue</string>
     <string name="continue_demo">Continue demo</string>
     <string name="continue_to_sign_in">Continue to sign in</string>
@@ -112,7 +111,6 @@
     <string name="google_sign_in">Google Sign-In</string>
     <string name="hide_test_password">Hide test password</string>
     <string name="home">Home</string>
-    <string name="how_this_worked">How this worked</string>
     <string name="identity_lab">Identity Lab</string>
     <string name="in_memory">In memory</string>
     <string name="keystore_encrypted_datastore">Keystore encrypted DataStore</string>
@@ -140,6 +138,7 @@
     <string name="refresh_session">Refresh session</string>
     <string name="refresh_strategy">Refresh strategy</string>
     <string name="request_email_change">Request email change</string>
+    <string name="request_rejected">Couldn’t complete that request</string>
     <string name="reset_demo">Reset demo</string>
     <string name="reset_this_demo">Reset this demo?</string>
     <string name="retry">Retry</string>
@@ -176,8 +175,7 @@
     <string name="text_13_15">13–15</string>
     <string name="text_16_17">16–17</string>
     <string name="text_18">18+</string>
-    <string name="the_app_requested_get_api_v1_profile_using_the_simulated_bac">The app requested GET /api/v1/profile using the simulated backend session.</string>
-    <string name="the_demo_backend_created_a_simulated_session">The demo backend created a simulated session.</string>
+    <string name="test_account_password_requirement">New accounts need 15–128 characters. The 15-character minimum follows security guidance for password-only sign-in.</string>
     <string name="this_clears_the_demo_accounts_and_sessions_on_the_local_back">This clears the demo accounts and sessions on the local backend.</string>
     <string name="this_demo_needs_an_external_authorization_server_to_try_oidc">This demo needs an external authorization server to try OIDC.</string>
     <string name="this_demo_session_was_revoked">This demo session was revoked.</string>
@@ -186,7 +184,6 @@
     <string name="try_recovery_again">Try recovery again</string>
     <string name="turn_off_demo_verification">Turn off demo verification</string>
     <string name="under_13">Under 13</string>
-    <string name="under_the_hood">Under the hood</string>
     <string name="unknown">Unknown</string>
     <string name="use_a_demo_passkey_with_a_test_account">Use a demo passkey with a test account.</string>
     <string name="use_a_test_account">Use a test account.</string>

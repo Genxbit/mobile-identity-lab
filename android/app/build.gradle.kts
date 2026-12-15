@@ -21,7 +21,7 @@ android {
         versionName = "0.1.0"
 
         // Physical devices should use the development machine's LAN address.
-        val apiBaseUrl = providers.gradleProperty("apiBaseUrl").getOrElse("http://10.0.2.2:8080")
+        val apiBaseUrl = providers.gradleProperty("apiBaseUrl").getOrElse("https://10.0.2.2:8443")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
