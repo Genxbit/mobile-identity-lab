@@ -1,20 +1,19 @@
 package dev.mobileidentitylab.domain.usecase
 
-import dev.mobileidentitylab.data.remote.dto.PasskeyAuthenticationVerificationRequest
-import dev.mobileidentitylab.data.remote.dto.PasskeyOptionsRequest
+import android.app.Activity
+import dev.mobileidentitylab.data.remote.dto.PasskeyVerificationRequest
 import dev.mobileidentitylab.data.remote.dto.SessionResponse
-import dev.mobileidentitylab.domain.auth.PlatformAuthenticator
-import dev.mobileidentitylab.domain.model.AuthenticationMethod
+import dev.mobileidentitylab.domain.auth.PasskeyAuthenticator
 import dev.mobileidentitylab.domain.repository.AuthenticationRepository
 import javax.inject.Inject
 
 class PasskeyAuthenticationUseCase @Inject constructor(
     private val repository: AuthenticationRepository,
-    private val authenticator: PlatformAuthenticator,
+    private val authenticator: PasskeyAuthenticator,
 ) {
-    suspend operator fun invoke(email: String, requireMfa: Boolean): SessionResponse {
-        val options = repository.getPasskeyAuthenticationOptions(PasskeyOptionsRequest(email))
-        val credential = authenticator.authenticate(AuthenticationMethod.PASSKEY, email, options.webAuthn?.challenge)
-        return repository.verifyPasskeyAuthentication(PasskeyAuthenticationVerificationRequest(email, credential.assertion, requireMfa))
+    suspend operator fun invoke(activity: Activity): SessionResponse {
+        val options = repository.getPasskeyAuthenticationOptions()
+        val response = authenticator.get(activity, options.optionsJson)
+        return repository.verifyPasskeyAuthentication(PasskeyVerificationRequest(options.ceremonyId, response))
     }
 }

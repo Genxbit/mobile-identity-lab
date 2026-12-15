@@ -1,5 +1,9 @@
 package dev.mobileidentitylab.presentation.identity
 
+import android.app.Activity
+import dev.mobileidentitylab.data.auth.PasskeyProviderException
+import dev.mobileidentitylab.data.auth.PasskeyUnavailableException
+import dev.mobileidentitylab.data.auth.PasskeyUserCancelledException
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -64,7 +68,7 @@ data class IdentityUiState(
 ) {
     companion object {
         val DEFAULT_FEATURES = mapOf(
-            "email_password" to "implemented", "passkeys" to "stubbed", "google_sign_in" to "stubbed",
+            "email_password" to "implemented", "passkeys" to "implemented", "google_sign_in" to "stubbed",
             "facebook_login" to "stubbed", "oidc_pkce" to "external-authorization-server-required",
             "token_storage" to "stubbed", "refresh_rotation" to "stubbed", "mfa" to "stubbed",
             "account_recovery" to "stubbed", "email_management" to "stubbed", "age_assurance" to "stubbed",
@@ -189,12 +193,12 @@ class IdentityViewModel @Inject constructor(
         authenticationRepository.register(CredentialsRequest(email, password, uiState.value.requireMfa))
     }
 
-    fun login(email: String, password: String) {
+    fun login(email: String, password: String, activity: Activity) {
         when (uiState.value.method) {
             AuthenticationMethod.EMAIL_PASSWORD -> submit(context.getString(R.string.email_login_action)) {
                 authenticationRepository.login(CredentialsRequest(email, password, uiState.value.requireMfa))
             }
-            AuthenticationMethod.PASSKEY -> submit(context.getString(R.string.passkey_login_action)) { passkeyAuthentication(email, uiState.value.requireMfa) }
+            AuthenticationMethod.PASSKEY -> submit(context.getString(R.string.passkey_login_action)) { passkeyAuthentication(activity) }
             AuthenticationMethod.GOOGLE -> submit(context.getString(R.string.google_sign_in_action)) {
                 googleSignIn(email, uiState.value.validateNonce, uiState.value.requireMfa)
             }
@@ -205,9 +209,9 @@ class IdentityViewModel @Inject constructor(
         }
     }
 
-    fun registerPasskey(email: String) = submit(context.getString(R.string.passkey_registration_action), onResult = {
+    fun registerPasskey(email: String, activity: Activity) = submit(context.getString(R.string.passkey_registration_action), onResult = {
         mutableUiState.update { it.copy(demoPasskeyEmail = email) }
-    }) { passkeyRegistration(email) }
+    }) { passkeyRegistration(activity) }
     fun refreshSession() = submit(context.getString(R.string.session_refresh_action)) { refreshSessionTokens() }
     fun loadSession() = submit(context.getString(R.string.session_status_action)) { sessionRepository.getSession() }
 
@@ -331,6 +335,13 @@ class IdentityViewModel @Inject constructor(
                 ))
             } catch (cancellation: CancellationException) {
                 throw cancellation
+            } catch (_: PasskeyUserCancelledException) {
+                mutableUiState.update { it.copy(message = context.getString(R.string.passkey_request_cancelled)) }
+                event(context.getString(R.string.passkey_request_cancelled))
+            } catch (_: PasskeyUnavailableException) {
+                failed(label, context.getString(R.string.no_passkey_available_for_this_app))
+            } catch (_: PasskeyProviderException) {
+                failed(label, context.getString(R.string.passkey_provider_unavailable))
             } catch (error: ApiResponseException) {
                 failed(label, error.message)
             } catch (_: Exception) {

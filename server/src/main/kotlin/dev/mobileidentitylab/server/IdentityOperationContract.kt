@@ -32,20 +32,6 @@ data class IdentityOperationRequest(
     val ageSignal: String? = null,
 )
 
-data class WebAuthnUser(val id: String, val name: String, val displayName: String)
-data class WebAuthnRp(val id: String, val name: String)
-data class WebAuthnParameter(val type: String = "public-key", val alg: Int)
-data class WebAuthnOptions(
-    val challenge: String,
-    val rp: WebAuthnRp? = null,
-    val user: WebAuthnUser? = null,
-    val pubKeyCredParams: List<WebAuthnParameter> = emptyList(),
-    val timeout: Int = 60000,
-    val attestation: String? = null,
-    val allowCredentials: List<Map<String, String>> = emptyList(),
-    val userVerification: String = "preferred",
-)
-
 data class IdentityOperationResponse(
     val simulated: Boolean = true,
     val message: String,
@@ -59,7 +45,6 @@ data class IdentityOperationResponse(
     val nonce: String? = null,
     val challengeId: String? = null,
     val demoCode: String? = null,
-    val webAuthn: WebAuthnOptions? = null,
     val profile: Map<String, String>? = null,
     val capabilities: Map<String, String> = emptyMap(),
 )
@@ -99,18 +84,10 @@ class StubIdentityOperationService : IdentityOperationService {
                 currentUser = email
                 startSession(request.requireMfa == true, "Simulated login succeeded")
             }
-            IdentityOperation.PASSKEY_REGISTRATION_OPTIONS -> options(email, registration = true)
-            IdentityOperation.PASSKEY_REGISTRATION_VERIFY -> {
-                if (email.isNullOrBlank()) fail("Email is required")
-                users.add(email)
-                IdentityOperationResponse(message = "Passkey registration accepted by stub; no credential was verified", userId = email)
-            }
-            IdentityOperation.PASSKEY_AUTHENTICATION_OPTIONS -> options(email, registration = false)
-            IdentityOperation.PASSKEY_AUTHENTICATION_VERIFY -> {
-                if (email.isNullOrBlank() || email !in users) fail("No lab account found for this email")
-                currentUser = email
-                startSession(request.requireMfa == true, "Passkey assertion accepted by stub; not cryptographically verified")
-            }
+            IdentityOperation.PASSKEY_REGISTRATION_OPTIONS,
+            IdentityOperation.PASSKEY_REGISTRATION_VERIFY,
+            IdentityOperation.PASSKEY_AUTHENTICATION_OPTIONS,
+            IdentityOperation.PASSKEY_AUTHENTICATION_VERIFY -> fail("Passkey operations are handled by the WebAuthn service")
             IdentityOperation.GOOGLE_NONCE -> {
                 lastNonce = "lab-nonce-${++nonceVersion}"
                 IdentityOperationResponse(message = "Simulated nonce issued", nonce = lastNonce)
@@ -189,12 +166,19 @@ class StubIdentityOperationService : IdentityOperationService {
                 IdentityOperationResponse(message = "Simulated protected profile returned", authenticated = true, userId = currentUser, sessionStatus = "authenticated", profile = mapOf("email" to (currentUser ?: ""), "displayName" to "Lab Test User"))
             }
             IdentityOperation.CAPABILITIES -> {
-                val implemented = setOf("register", "login", "session", "refresh", "logout", "email_verify", "profile")
+                val implemented = setOf(
+                    "register", "login", "session", "refresh", "logout", "email_verify", "profile",
+                    "passkey_registration_options", "passkey_registration_verify",
+                    "passkey_authentication_options", "passkey_authentication_verify",
+                )
                 IdentityOperationResponse(
                     message = "Current lab feature capabilities",
                     capabilities = IdentityOperation.entries.associate { action ->
                         action.name.lowercase() to if (action.name.lowercase() in implemented) "implemented" else "stubbed"
-                    } + ("oidc_pkce" to "external-authorization-server-required"),
+                    } + mapOf(
+                        "passkeys" to "implemented",
+                        "oidc_pkce" to "external-authorization-server-required",
+                    ),
                 )
             }
             IdentityOperation.RESET -> reset()
@@ -234,17 +218,6 @@ class StubIdentityOperationService : IdentityOperationService {
         sessionStatus = when { !active -> "anonymous"; mfaRequired && !mfaPassed -> "mfa_pending"; else -> "authenticated" },
         requiresMfa = mfaRequired && !mfaPassed,
     )
-
-    private fun options(email: String?, registration: Boolean): IdentityOperationResponse {
-        val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
-        val challenge = encoder.encodeToString("lab-webauthn-challenge-${++nonceVersion}".toByteArray())
-        val webAuthn = if (registration) WebAuthnOptions(
-            challenge = challenge, rp = WebAuthnRp("mobile-identity-lab.local", "Mobile Identity Lab"),
-            user = WebAuthnUser(encoder.encodeToString((email ?: "test-user").toByteArray()), email ?: "test@example.test", email ?: "Lab Test User"),
-            pubKeyCredParams = listOf(WebAuthnParameter(alg = -7), WebAuthnParameter(alg = -257)), attestation = "none",
-        ) else WebAuthnOptions(challenge = challenge, allowCredentials = emptyList())
-        return IdentityOperationResponse(message = "Simulated WebAuthn options; not suitable for real authentication", userId = email, webAuthn = webAuthn)
-    }
 
     private fun fail(message: String): Nothing = throw IdentityOperationRequestException(message)
 }

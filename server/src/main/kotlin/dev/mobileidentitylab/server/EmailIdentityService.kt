@@ -35,7 +35,11 @@ interface EmailIdentityService {
     fun verifyEmail(accessToken: String?, request: EmailVerificationRequest): OperationResult
     fun profile(accessToken: String?): ProfileResult
     fun reset(): OperationResult
+    fun verifiedAccount(accessToken: String?): VerifiedAccount?
+    fun createSessionForVerifiedAccount(email: String): SessionResult
 }
+
+data class VerifiedAccount(val email: String, val userHandle: ByteArray)
 
 /** Local learning implementation: passwords are Argon2id-hashed, while accounts and sessions live only in memory. */
 class InMemoryEmailIdentityService(
@@ -43,6 +47,7 @@ class InMemoryEmailIdentityService(
 ) : EmailIdentityService {
     private data class Account(
         val passwordHash: String,
+        val userHandle: ByteArray,
         val verified: Boolean,
         val verificationCode: String?,
         val verificationExpiresAt: Instant?,
@@ -71,6 +76,7 @@ class InMemoryEmailIdentityService(
         val code = "%06d".format(random.nextInt(1_000_000))
         val account = Account(
             passwordHash = hashPassword(rawPassword),
+            userHandle = ByteArray(32).also(random::nextBytes),
             verified = false,
             verificationCode = code,
             verificationExpiresAt = Instant.now().plusSeconds(VERIFICATION_TTL_SECONDS),
@@ -176,6 +182,19 @@ class InMemoryEmailIdentityService(
         val session = findSession(accessToken) ?: throw IdentityOperationRequestException("Sign in to access the protected profile", HttpStatusCode.Unauthorized.value)
         if (accounts[session.email]?.verified != true) throw IdentityOperationRequestException("Verify your email to access the profile", HttpStatusCode.Forbidden.value)
         return ProfileResult(message = "Protected profile returned", profile = mapOf("email" to session.email, "displayName" to "Lab Test User"))
+    }
+
+    override fun verifiedAccount(accessToken: String?): VerifiedAccount? {
+        val session = findSession(accessToken) ?: return null
+        val account = accounts[session.email]?.takeIf { it.verified } ?: return null
+        return VerifiedAccount(session.email, account.userHandle.copyOf())
+    }
+
+    override fun createSessionForVerifiedAccount(email: String): SessionResult {
+        val normalized = normalizeEmail(email)
+        val account = accounts[normalized]?.takeIf { it.verified }
+            ?: throw IdentityOperationRequestException("Account is unavailable", HttpStatusCode.Unauthorized.value)
+        return createSession(normalized, account, "Signed in with passkey")
     }
 
     @Synchronized

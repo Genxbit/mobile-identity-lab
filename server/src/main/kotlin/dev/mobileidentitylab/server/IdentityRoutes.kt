@@ -12,6 +12,7 @@ import io.ktor.server.routing.post
 fun Route.identityRoutes(
     simulatedService: IdentityOperationService,
     emailIdentityService: EmailIdentityService,
+    passkeyService: PasskeyService,
     labControlsEnabled: Boolean,
 ) {
     post("/api/v1/auth/register") {
@@ -38,6 +39,19 @@ fun Route.identityRoutes(
         respondIdentity { call.respond(emailIdentityService.profile(call.bearerToken())) }
     }
 
+    post("/api/v1/passkeys/registration/options") {
+        respondIdentity { call.respond(passkeyService.registrationOptions(call.bearerToken())) }
+    }
+    post("/api/v1/passkeys/registration/verify") {
+        respondIdentity { call.respond(passkeyService.verifyRegistration(call.bearerToken(), call.receive())) }
+    }
+    post("/api/v1/passkeys/authentication/options") {
+        respondIdentity { call.respond(passkeyService.authenticationOptions()) }
+    }
+    post("/api/v1/passkeys/authentication/verify") {
+        respondIdentity { call.respond(passkeyService.verifyAuthentication(call.receive())) }
+    }
+
     post("/api/v1/lab/session/expire") {
         respondLabControl(labControlsEnabled) { call.respond(emailIdentityService.expire(call.bearerToken())) }
     }
@@ -47,6 +61,7 @@ fun Route.identityRoutes(
     post("/api/v1/lab/reset") {
         respondLabControl(labControlsEnabled) {
             simulatedService.reset()
+            passkeyService.reset()
             call.respond(emailIdentityService.reset())
         }
     }
@@ -112,6 +127,10 @@ private fun ApplicationCall.bearerToken(): String? =
 private val EXPLICITLY_ROUTED_ACTIONS = setOf(
     IdentityOperation.REGISTER,
     IdentityOperation.LOGIN,
+    IdentityOperation.PASSKEY_REGISTRATION_OPTIONS,
+    IdentityOperation.PASSKEY_REGISTRATION_VERIFY,
+    IdentityOperation.PASSKEY_AUTHENTICATION_OPTIONS,
+    IdentityOperation.PASSKEY_AUTHENTICATION_VERIFY,
     IdentityOperation.SESSION,
     IdentityOperation.REFRESH,
     IdentityOperation.LOGOUT,

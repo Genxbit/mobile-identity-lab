@@ -1,8 +1,10 @@
 package dev.mobileidentitylab.presentation.identity
 
+import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mobileidentitylab.R
@@ -14,6 +16,7 @@ import dev.mobileidentitylab.domain.model.TokenStorageMode
 @Composable
 fun IdentityRoute(viewModel: IdentityViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val activity = LocalContext.current as Activity
     IdentityScreen(
         state = state,
         prepareVerification = viewModel::prepareDemoVerification,
@@ -23,8 +26,8 @@ fun IdentityRoute(viewModel: IdentityViewModel, modifier: Modifier = Modifier) {
             checkBackend = viewModel::checkBackend,
             selectMethod = viewModel::selectMethod,
             register = viewModel::register,
-            login = viewModel::login,
-            registerPasskey = viewModel::registerPasskey,
+            login = { email, password -> viewModel.login(email, password, activity) },
+            registerPasskey = { email -> viewModel.registerPasskey(email, activity) },
             selectStorage = viewModel::selectStorage,
             selectRefreshStrategy = viewModel::selectRefreshStrategy,
             setRotateRefreshToken = viewModel::setRotateRefreshToken,

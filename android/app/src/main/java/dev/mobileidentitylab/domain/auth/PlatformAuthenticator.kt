@@ -11,8 +11,14 @@ interface PlatformAuthenticator {
 }
 
 class StubPlatformAuthenticator @Inject constructor() : PlatformAuthenticator {
-    override suspend fun authenticate(method: AuthenticationMethod, email: String, challenge: String?): PlatformAuthResult =
-        PlatformAuthResult(true, mapOf("simulated" to true, "method" to method.name, "challengeReceived" to (challenge != null)), "${method.name} platform operation is simulated; no provider or WebAuthn cryptography ran")
+    override suspend fun authenticate(method: AuthenticationMethod, email: String, challenge: String?): PlatformAuthResult {
+        require(method != AuthenticationMethod.PASSKEY) { "Passkeys use Credential Manager and cannot use the provider stub" }
+        return PlatformAuthResult(
+            true,
+            mapOf("simulated" to true, "method" to method.name, "challengeReceived" to (challenge != null)),
+            "${method.name} platform operation is simulated; no provider verification ran",
+        )
+    }
 
 }
 

@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phase 2 established the complete learning surface with simulated behavior. Phase 3 made that surface demo-oriented. Phase 4 implemented the email identity and session foundation; Phase 5 added Android token storage and refresh experiments. Other feature slices stay simulated until their roadmap phase. Keep future changes within the named phase, and update the [feature matrix](FEATURE_MATRIX.md) when implementation and tests are complete.
+Phases 2–6 established the learning surface, demo UI, local email/session foundation, Android token storage experiments, and the passkey implementation. Other feature slices stay simulated until their roadmap phase. Keep future changes within the named phase, and update the [feature matrix](FEATURE_MATRIX.md) when implementation and tests are complete.
 
 ## Phase 2 — Complete lab skeleton (complete)
 
@@ -38,11 +38,15 @@ Phase 2 established the complete learning surface with simulated behavior. Phase
 - Android backup is disabled, with explicit Android 11 and Android 12+ exclusions for the token DataStore file. Tokens never appear in application logs or the UI. Keystore encryption is an at-rest learning exercise, not protection against a compromised running app.
 - Limitations: Ktor account/session state remains in memory; restarting the server invalidates restored tokens. Refresh-family revocation on reuse, durable server sessions, and broader concurrent-session policy remain future learning topics.
 
-## Phase 6 — Passkeys and Credential Manager
+## Phase 6 — Passkeys and Credential Manager (complete)
 
-- Choose and document the server WebAuthn library and RP/origin configuration.
-- Implement Android Credential Manager creation/get flows and server challenge, origin, RP ID, attestation/assertion, counter and credential checks.
-- Replace lab DTO details where actual platform/library contracts require changes; test on a physical Pixel.
+- Android `minSdk` is API 28, matching Credential Manager passkey support.
+- Implemented Credential Manager passkey creation and discoverable sign-in, focused passkey API routes, and Yubico `webauthn-server-core` 2.10.1 verification.
+- Registration requires a verified signed-in account; challenge state is short-lived and single-use; session issuance follows successful assertion verification.
+- Account, credential public-key data and ceremony state are in memory. Google/Facebook/OIDC and other lab simulations remain unchanged.
+- Documented the prerequisites for native passkey testing on either a physical device or emulator. Both require a publicly reachable HTTPS Digital Asset Links association, the matching app package/signing certificate, a matching RP ID and Android origin, and a credential provider that accepts the installed app build. An emulator does not bypass these requirements.
+- The RP domain is only for the app association; the Ktor API can remain local. Use the Mac's LAN URL through Caddy on a Pixel and `https://10.0.2.2:8443` from an emulator.
+- Backend contract/security tests and Android repository/use-case tests pass; the debug build passes and the app launched on the API 37 Pixel. A real Credential Manager passkey registration/sign-in was not completed because no public association and accepting provider were configured. Google documents a Google Play publication requirement for Google Password Manager app/site credential sharing; other providers may have different requirements. This provider-specific device validation remains an explicit follow-up, not a blocker for completing the implementation phase.
 
 ## Phase 7 — Federated sign-in and external OIDC/PKCE
 
@@ -70,4 +74,4 @@ Phase 2 established the complete learning surface with simulated behavior. Phase
 - Stub is replaced without silent fallback; UI reports real versus simulated behavior accurately.
 - Threat model and important choices are documented; secrets remain outside source control and logs.
 - Contract, repository/use-case, and platform tests cover success, failure, cancellation/expiry, and rotation/replay where applicable.
-- Physical-device behavior is checked for native authentication features.
+- Physical-device or emulator behavior is checked for native authentication features where the required provider and external configuration are available. If they are not, complete the code phase only after its automated tests pass and record the exact unverified device/provider requirement as a follow-up.

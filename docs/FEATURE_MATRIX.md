@@ -1,12 +1,12 @@
 # Feature implementation matrix
 
-“Stubbed” means deterministic learning behavior, not an authentication guarantee. Implemented behavior is limited to the local Ktor email/session learning slice and is not production ready.
+“Stubbed” means deterministic learning behavior, not an authentication guarantee. Implemented behavior is limited to the local Ktor email/session/passkey learning slices and is not production ready.
 
 | Feature | Current status | Next extension |
 | --- | --- | --- |
 | Email/password registration and login | Implemented for local learning; Argon2id hash and in-memory account only | Phase 4; durable identity storage later |
-| Passkey registration/authentication | WebAuthn-shaped options; verification stubbed | Phase 6 |
-| Credential Manager | Platform adapter stub | Phase 6 |
+| Passkey registration/authentication | Implemented with Yubico WebAuthn verification; synthetic P-256 signature tests pass; credential/account/ceremony state is in memory; live device ceremony not verified | Phase 6 complete; device/provider validation requires public Digital Asset Links and a compatible provider |
+| Credential Manager | Android create and discoverable get flows implemented; live Pixel/emulator provider flow not verified | Phase 6 complete; Google Password Manager app/site sharing requires Google Play publication; other provider requirements vary |
 | Google Sign-In and nonce | Provider stub; no provider token validation | Phase 7 |
 | Facebook Login | Provider stub; no provider token validation | Phase 7 |
 | OAuth/OIDC with PKCE | External server boundary only; no sign-in fallback | Phase 7 |

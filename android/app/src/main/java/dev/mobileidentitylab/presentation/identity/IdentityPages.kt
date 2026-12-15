@@ -130,14 +130,18 @@ internal fun DemoContent(
                     }
                     DemoPage.PasskeySetup -> {
                         JourneyHeading(stringResource(R.string.set_up_a_passkey))
-                        FeatureHero(R.drawable.ic_demo_key, stringResource(R.string.use_a_demo_passkey_with_a_test_account))
-                        TestEmailField(email, onEmail, !busy, leadingIcon = R.drawable.ic_demo_mail)
-                        if (state.demoPasskeyEmail.equals(email.trim(), ignoreCase = true)) {
-                            InfoBanner(stringResource(R.string.demo_passkey_created_you_can_now_try_signing_in_with_it), R.drawable.ic_demo_shield, positive = true)
+                        FeatureHero(R.drawable.ic_demo_key, stringResource(R.string.create_a_passkey_for_your_verified_account))
+                        InfoBanner(stringResource(R.string.passkeys_use_credential_manager_and_server_verification), R.drawable.ic_demo_info)
+                        state.session.userId?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        if (state.demoPasskeyEmail != null) {
+                            InfoBanner(stringResource(R.string.passkey_created_you_can_now_try_signing_in), R.drawable.ic_demo_shield, positive = true)
                             DemoButton(stringResource(R.string.try_passkey_sign_in), !busy && !state.session.canOpenProfile, signInWithPasskey)
                             if (state.session.canOpenProfile) Text(stringResource(R.string.sign_out_of_your_current_demo_session_to_try_this_passkey))
                         } else {
-                            DemoButton(stringResource(R.string.create_demo_passkey), !busy && email.isNotBlank()) { actions.registerPasskey(email.trim()) }
+                            DemoButton(stringResource(R.string.create_passkey), !busy && state.session.canOpenProfile) {
+                                actions.registerPasskey(state.session.userId.orEmpty())
+                            }
+                            if (!state.session.canOpenProfile) Text(stringResource(R.string.sign_in_and_verify_email_before_creating_a_passkey))
                         }
                         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                         if (state.operationFailed) DemoError(stringResource(R.string.couldn_t_create_a_demo_passkey_try_again))
@@ -265,15 +269,20 @@ internal fun DemoContent(
                             Text(stringResource(R.string.this_demo_needs_an_external_authorization_server_to_try_oidc))
                         } else {
                             val emailMethod = state.method == AuthenticationMethod.EMAIL_PASSWORD
+                            val passkeyMethod = state.method == AuthenticationMethod.PASSKEY
                             val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-                            val title = if (emailMethod) stringResource(R.string.sign_in_with_email) else stringResource(R.string.continue_with_method, state.method.label())
+                            val title = when {
+                                emailMethod -> stringResource(R.string.sign_in_with_email)
+                                passkeyMethod -> stringResource(R.string.sign_in_with_a_passkey)
+                                else -> stringResource(R.string.continue_with_method, state.method.label())
+                            }
                             if (!keyboardOpen) IdentityArtwork(signedIn = false, compact = true)
                             var showPassword by remember { mutableStateOf(false) }
                             var showRequiredFields by remember { mutableStateOf(false) }
                             Spacer(Modifier.height(if (keyboardOpen) 12.dp else 35.dp))
                             JourneyHeading(title)
                             Spacer(Modifier.height(16.dp))
-                            JourneyBody(stringResource(R.string.use_a_test_account))
+                            JourneyBody(stringResource(if (passkeyMethod) R.string.choose_a_passkey_saved_for_this_app else R.string.use_a_test_account))
                             if (state.method == AuthenticationMethod.GOOGLE) {
                                 SettingToggle(
                                     title = stringResource(R.string.nonce_validation),
@@ -283,7 +292,7 @@ internal fun DemoContent(
                                 )
                             }
                             Spacer(Modifier.height(24.dp))
-                            JourneyField(email, onEmail, stringResource(R.string.test_email), !busy, KeyboardType.Email,
+                            if (!passkeyMethod) JourneyField(email, onEmail, stringResource(R.string.test_email), !busy, KeyboardType.Email,
                                 imeAction = if (emailMethod) ImeAction.Next else ImeAction.Done,
                                 leadingIcon = R.drawable.ic_demo_mail)
                             if (emailMethod) {
@@ -315,7 +324,7 @@ internal fun DemoContent(
                                 if (busy) stringResource(R.string.please_wait) else stringResource(R.string.sign_in),
                                 !busy,
                             ) {
-                                showRequiredFields = email.isBlank() || (emailMethod && password.isBlank())
+                                showRequiredFields = !passkeyMethod && (email.isBlank() || (emailMethod && password.isBlank()))
                                 if (!showRequiredFields) {
                                     retryAction = { actions.login(email.trim(), password) }
                                     retryAction()
@@ -338,14 +347,6 @@ internal fun DemoContent(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                                 ) {
                                     Text(stringResource(R.string.create_test_account), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            if (state.method == AuthenticationMethod.PASSKEY) {
-                                TextButton(onClick = { actions.registerPasskey(email.trim()) }, enabled = !busy && email.isNotBlank()) {
-                                    Text(stringResource(R.string.set_up_a_demo_passkey))
-                                }
-                                if (state.demoPasskeyEmail.equals(email.trim(), ignoreCase = true)) {
-                                    Text(stringResource(R.string.demo_passkey_set_up_you_can_now_sign_in))
                                 }
                             }
                         }

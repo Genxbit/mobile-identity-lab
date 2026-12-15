@@ -109,13 +109,26 @@ class IdentityOperationContractTest {
     @Test
     fun `other identity methods remain simulated and lab controls remain gated`() = testApplication {
         application { module(labControlsEnabled = false) }
-        val passkey = client.post("/api/v1/passkeys/registration/options") {
+        val google = client.post("/api/v1/providers/google/nonce") {
             contentType(ContentType.Application.Json)
-            setBody("""{"email":"learner@example.test"}""")
+            setBody("{}")
         }
-        assertEquals(200, passkey.status.value)
-        assertTrue(passkey.bodyAsText().contains("\"simulated\":true"))
+        assertEquals(200, google.status.value)
+        assertTrue(google.bodyAsText().contains("\"simulated\":true"))
         assertEquals(404, client.post("/api/v1/lab/reset").status.value)
+    }
+
+    @Test
+    fun `passkey routes expose real options and require verified account for registration`() = testApplication {
+        val accounts = InMemoryEmailIdentityService(exposeVerificationCode = true)
+        val passkeys = InMemoryPasskeyService(accounts, "example.test", "android:apk-key-hash:${"A".repeat(43)}")
+        application { module(emailIdentityService = accounts, passkeyService = passkeys) }
+
+        assertEquals(403, client.post("/api/v1/passkeys/registration/options").status.value)
+        val authOptions = client.post("/api/v1/passkeys/authentication/options")
+        assertEquals(200, authOptions.status.value)
+        assertTrue(authOptions.bodyAsText().contains("\"simulated\":false"))
+        assertTrue(authOptions.bodyAsText().contains("\"optionsJson\":"))
     }
 
     private fun io.ktor.client.request.HttpRequestBuilder.bearer(token: String) = header("Authorization", "Bearer $token")

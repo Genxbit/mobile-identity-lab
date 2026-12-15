@@ -18,16 +18,7 @@ data class EmailChangeRequest(val newEmail: String)
 data class MfaVerificationRequest(val code: String)
 data class RecoveryCompletionRequest(val email: String, val code: String)
 data class EmailVerificationRequest(val code: String? = null)
-data class PasskeyOptionsRequest(val email: String)
-data class PasskeyRegistrationVerificationRequest(
-    val email: String,
-    val credential: Map<String, Any?>,
-)
-data class PasskeyAuthenticationVerificationRequest(
-    val email: String,
-    val credential: Map<String, Any?>,
-    val requireMfa: Boolean = false,
-)
+data class PasskeyVerificationRequest(val ceremonyId: String, val credentialJson: String)
 data class GoogleSignInRequest(
     val email: String,
     val nonce: String?,
@@ -79,10 +70,10 @@ data class NonceResponse(
 ) : IdentityApiResult
 
 data class PasskeyOptionsResponse(
-    override val simulated: Boolean = true,
+    override val simulated: Boolean = false,
     override val message: String = "",
-    val userId: String? = null,
-    val webAuthn: WebAuthnOptions? = null,
+    val ceremonyId: String = "",
+    val optionsJson: String = "",
 ) : IdentityApiResult
 
 data class ProfileResponse(
@@ -96,17 +87,3 @@ data class CapabilitiesResponse(
     override val message: String = "",
     val capabilities: Map<String, String> = emptyMap(),
 ) : IdentityApiResult
-
-data class WebAuthnUser(val id: String, val name: String, val displayName: String)
-data class WebAuthnRp(val id: String, val name: String)
-data class WebAuthnParameter(val type: String, val alg: Int)
-data class WebAuthnOptions(
-    val challenge: String,
-    val rp: WebAuthnRp? = null,
-    val user: WebAuthnUser? = null,
-    val pubKeyCredParams: List<WebAuthnParameter> = emptyList(),
-    val timeout: Int = 60000,
-    val attestation: String? = null,
-    val allowCredentials: List<Map<String, String>> = emptyList(),
-    val userVerification: String = "preferred",
-)

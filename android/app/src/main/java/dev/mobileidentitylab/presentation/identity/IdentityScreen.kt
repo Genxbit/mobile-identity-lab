@@ -132,7 +132,7 @@ internal fun IdentityScreen(
                     },
                     actions = {
                         if (shownPage in setOf(
-                                DemoPage.SignedIn, DemoPage.Profile, DemoPage.PasskeySetup,
+                                DemoPage.SignedIn, DemoPage.Profile,
                                 DemoPage.ProtectAccount, DemoPage.Recovery, DemoPage.ManageEmail,
                                 DemoPage.ChangeEmail, DemoPage.VerifyEmail, DemoPage.AgeSignals,
                             )) {

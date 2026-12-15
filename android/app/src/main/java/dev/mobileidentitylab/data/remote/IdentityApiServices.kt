@@ -14,10 +14,10 @@ interface AuthenticationApi {
 }
 
 interface PasskeyApi {
-    @POST("api/v1/passkeys/registration/options") suspend fun getRegistrationOptions(@Body request: PasskeyOptionsRequest): Response<PasskeyOptionsResponse>
-    @POST("api/v1/passkeys/registration/verify") suspend fun verifyRegistration(@Body request: PasskeyRegistrationVerificationRequest): Response<OperationResponse>
-    @POST("api/v1/passkeys/authentication/options") suspend fun getAuthenticationOptions(@Body request: PasskeyOptionsRequest): Response<PasskeyOptionsResponse>
-    @POST("api/v1/passkeys/authentication/verify") suspend fun verifyAuthentication(@Body request: PasskeyAuthenticationVerificationRequest): Response<SessionResponse>
+    @POST("api/v1/passkeys/registration/options") suspend fun getRegistrationOptions(): Response<PasskeyOptionsResponse>
+    @POST("api/v1/passkeys/registration/verify") suspend fun verifyRegistration(@Body request: PasskeyVerificationRequest): Response<OperationResponse>
+    @POST("api/v1/passkeys/authentication/options") suspend fun getAuthenticationOptions(): Response<PasskeyOptionsResponse>
+    @POST("api/v1/passkeys/authentication/verify") suspend fun verifyAuthentication(@Body request: PasskeyVerificationRequest): Response<SessionResponse>
 }
 
 interface ProviderAuthApi {

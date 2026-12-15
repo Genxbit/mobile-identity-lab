@@ -81,6 +81,16 @@
     <string name="couldn_t_verify_the_code_check_it_and_try_again">Couldn’t verify the code. Check it and try again.</string>
     <string name="couldn_t_verify_the_demo_email_try_again">Couldn’t verify the demo email. Try again.</string>
     <string name="create_demo_passkey">Create demo passkey</string>
+    <string name="create_passkey">Create passkey</string>
+    <string name="create_a_passkey_for_your_verified_account">Create a passkey for your verified account.</string>
+    <string name="sign_in_and_verify_email_before_creating_a_passkey">Sign in and verify your email before creating a passkey.</string>
+    <string name="passkey_created_you_can_now_try_signing_in">Passkey created. Sign out, then try passkey sign-in.</string>
+    <string name="sign_in_with_a_passkey">Sign in with a passkey</string>
+    <string name="choose_a_passkey_saved_for_this_app">Choose a passkey saved for this app. No email is needed.</string>
+    <string name="passkey_request_cancelled">Passkey request cancelled.</string>
+    <string name="no_passkey_available_for_this_app">No passkey is available for this app on the selected credential provider.</string>
+    <string name="passkey_provider_unavailable">The credential provider could not complete this passkey request.</string>
+    <string name="passkeys_use_credential_manager_and_server_verification">Uses Android Credential Manager and server-side WebAuthn verification.</string>
     <string name="create_test_account">Create test account</string>
     <string name="datastore">DataStore</string>
     <string name="demo_account">Demo account</string>

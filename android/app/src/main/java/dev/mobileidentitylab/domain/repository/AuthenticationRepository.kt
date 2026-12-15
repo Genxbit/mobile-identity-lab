@@ -7,10 +7,10 @@ interface AuthenticationRepository {
     suspend fun register(request: CredentialsRequest): SessionResponse
     suspend fun login(request: CredentialsRequest): SessionResponse
     suspend fun verifyEmail(request: EmailVerificationRequest): OperationResponse
-    suspend fun getPasskeyRegistrationOptions(request: PasskeyOptionsRequest): PasskeyOptionsResponse
-    suspend fun verifyPasskeyRegistration(request: PasskeyRegistrationVerificationRequest): OperationResponse
-    suspend fun getPasskeyAuthenticationOptions(request: PasskeyOptionsRequest): PasskeyOptionsResponse
-    suspend fun verifyPasskeyAuthentication(request: PasskeyAuthenticationVerificationRequest): SessionResponse
+    suspend fun getPasskeyRegistrationOptions(): PasskeyOptionsResponse
+    suspend fun verifyPasskeyRegistration(request: PasskeyVerificationRequest): OperationResponse
+    suspend fun getPasskeyAuthenticationOptions(): PasskeyOptionsResponse
+    suspend fun verifyPasskeyAuthentication(request: PasskeyVerificationRequest): SessionResponse
     suspend fun createGoogleNonce(): NonceResponse
     suspend fun signInWithGoogle(request: GoogleSignInRequest): SessionResponse
     suspend fun signInWithFacebook(request: FacebookSignInRequest): SessionResponse

@@ -4,6 +4,7 @@ import dev.mobileidentitylab.data.remote.IdentityApiProvider
 import dev.mobileidentitylab.data.remote.BackendAuthorizationInterceptor
 import dev.mobileidentitylab.data.remote.RetrofitIdentityApiServiceFactory
 import dev.mobileidentitylab.data.remote.dto.CredentialsRequest
+import dev.mobileidentitylab.data.remote.dto.PasskeyVerificationRequest
 import dev.mobileidentitylab.domain.model.BackendConnectionStatus
 import dev.mobileidentitylab.domain.session.TokenStorage
 import dev.mobileidentitylab.domain.session.StoredTokens
@@ -70,6 +71,23 @@ class RepositoriesTest {
         assertEquals(401, error.statusCode)
         assertEquals("held-refresh", tokenStorage.refreshToken())
         assertEquals("/api/v1/session/refresh", server.takeRequest().path)
+    }
+
+    @Test fun `passkey options preserve library JSON and registration verification uses ceremony contract`() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"simulated":false,"message":"Options","ceremonyId":"ceremony-1","optionsJson":"{\"challenge\":\"challenge-value\"}"}"""))
+        val options = authenticationRepository.getPasskeyRegistrationOptions()
+        assertFalse(options.simulated)
+        assertEquals("ceremony-1", options.ceremonyId)
+        assertTrue(options.optionsJson.contains("challenge-value"))
+        assertEquals("/api/v1/passkeys/registration/options", server.takeRequest().path)
+
+        server.enqueue(MockResponse().setBody("""{"simulated":false,"message":"Passkey registered","userId":"learner@example.test"}"""))
+        authenticationRepository.verifyPasskeyRegistration(PasskeyVerificationRequest("ceremony-1", "{\"id\":\"credential\"}"))
+        val request = server.takeRequest()
+        assertEquals("/api/v1/passkeys/registration/verify", request.path)
+        val requestBody = request.body.readUtf8()
+        assertTrue(requestBody.contains("\"ceremonyId\":\"ceremony-1\""))
+        assertTrue(requestBody.contains("\"credentialJson\":\"{\\\"id\\\":\\\"credential\\\"}\""))
     }
 
     @Test fun `temporary refresh server error preserves locally held token`() = runBlocking {

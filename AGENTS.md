@@ -7,14 +7,16 @@ Build an understandable hands-on lab for native mobile identity and CIAM. Prefer
 ## Development guidelines
 
 - Keep one coherent Android identity architecture and implement incrementally.
+- Keep Android `minSdk` at API 28 or later while the native passkey flow depends on Credential Manager.
 - Keep simulated behavior explicitly labeled; never imply that stubs verify identities, signatures, or tokens.
-- Never log passwords, tokens, authorization codes, credential assertions, or recovery/MFA codes. Use only test accounts.
+- Never log passwords, tokens, authorization codes, passkey challenges, credential IDs/assertions, or recovery/MFA codes. Use only test accounts.
 - Require HTTPS for Android API traffic. Keep cleartext disabled, and use the documented Caddy local-CA workflow for physical-device development.
 - Keep lab-only routes disabled unless both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true` are explicitly set for local development.
 - Do not silently fall back from a future real authenticator to a stub.
 - Prefer real platform APIs and established security libraries when a feature's real implementation phase begins.
 - Avoid dependencies and abstractions without a current use; pin stable versions and document consequential decisions.
 - Keep machine-specific URLs, credentials, signing files, and provider configuration out of tracked files.
+- Ask the user for explicit approval before creating public endpoints or tunnels, publishing or uploading project data, registering online resources, provisioning external services, or otherwise exposing this project or device to a third party. This includes temporary or free services and test setups. Explain what data or service will be exposed and to whom before asking. Do not treat a general request to set up or test the project as approval for these external actions.
 - Keep screen-level Compose UI stateless: collect state in the screen/ViewModel wrapper and pass state plus callbacks into content composables.
 - Add a representative `@Preview` for every screen-level content composable. Previews must use sample state and callbacks without a ViewModel, Hilt, network access, or other runtime services.
 

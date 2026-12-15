@@ -1,6 +1,6 @@
 # Mobile Identity Lab
 
-A hands-on native mobile identity and CIAM learning lab. The Android Compose app uses a small Ktor-managed email identity flow for registration, email verification, login, sessions, refresh/rotation, logout and a protected profile. Accounts and sessions exist only in server memory and reset on restart. Other identity methods remain deterministic simulations. Use only disposable test accounts; this is a learning service, not a production identity system.
+A hands-on native mobile identity and CIAM learning lab. The Android Compose app uses a small Ktor-managed email identity flow for registration, email verification, login, sessions, refresh/rotation, logout and a protected profile, plus a real Credential Manager and server-verified passkey flow when configured. Accounts, sessions and passkey credentials exist only in server memory and reset on restart. Other identity methods remain deterministic simulations. Use only disposable test accounts; this is a learning service, not a production identity system.
 
 ## Repository
 
@@ -12,7 +12,7 @@ A hands-on native mobile identity and CIAM learning lab. The Android Compose app
 ## Requirements
 
 - A JDK supported by Gradle 9; Gradle daemon toolchain is configured to Java 25.
-- Android SDK platform 37.2 and platform tools.
+- Android SDK platform 37.2 and platform tools. The Android app supports API 28 and later.
 - Android Studio or an Android device for installing the app.
 - Caddy for local HTTPS on a physical Android device (`brew install caddy` on macOS).
 
@@ -68,11 +68,25 @@ export MAC_LAN_IP="$(ipconfig getifaddr en0)"
 
 No `adb reverse` is needed. Open **Mobile Identity Lab** and use a disposable email plus a password of at least 15 characters. Registration creates a pending local account; use the Email verification Explore flow and its development-only code. This code is returned to the same app session, so it demonstrates an account-state transition and does not prove mailbox access. Login and protected profile access require the transition to complete. The server stores only an Argon2id password hash, but all account/session data is in memory and is lost when the process restarts.
 
+### Native passkey testing
+
+Phase 6 implementation is complete: the Android Credential Manager adapter and Ktor WebAuthn verification are implemented, and automated tests cover the server ceremony and Android request path. A live passkey create/sign-in ceremony has not been verified on the Pixel.
+
+To try the native flow on either a Pixel or emulator, configure all of the following:
+
+- A stable, publicly reachable HTTPS RP domain serving `/.well-known/assetlinks.json` directly with HTTP 200 and `Content-Type: application/json`. The file must associate `dev.mobileidentitylab` with the signing certificate used by the installed app.
+- The same RP domain in the app build (`-PpasskeyRpId=...`) and Ktor (`WEBAUTHN_RP_ID`). Set `WEBAUTHN_ANDROID_ORIGIN` to `android:apk-key-hash:<Base64URL SHA-256 signing-certificate hash>` for that build.
+- A Credential Manager provider that accepts the installed app. Google documents that Google Password Manager app/site credential sharing requires the app to be published on Google Play; a locally installed debug APK may not work with it. Other providers can have different requirements.
+
+These association and provider requirements are the same on an emulator; an emulator does not bypass Digital Asset Links. Only the local API address differs: use the Mac's LAN URL through Caddy on a Pixel, or `https://10.0.2.2:8443` from an emulator. The API does not need to be public.
+
+See the [Android passkey setup guide](https://developer.android.com/identity/passkeys/create-passkeys), [Credential Manager prerequisites](https://developer.android.com/identity/credential-manager/prerequisites), and Google's [credential-sharing requirements](https://codelabs.developers.google.com/seamless-credential-sharing).
+
 ### Try the complete skeleton
 
 Lab reset, forced expiry, revocation, and capability routes are disabled by default. To use them, stop the server and restart it with `APP_ENV=development LAB_CONTROLS_ENABLED=true ./gradlew :server:run`. Keep this enabled only on a trusted private network with disposable accounts; any device that can reach the Mac's port 8443 can use these development controls.
 
-Try the passkey registration and authentication options to see the WebAuthn-shaped contract and simulated assertion. Google/Facebook actions show how the platform stub feeds the backend contract; the provider never validates a real account. OIDC reports that an external authorization server is not configured.
+Passkey creation and sign-in use Credential Manager and server-side WebAuthn verification when the Digital Asset Links and server origin are configured. Google/Facebook actions remain simulated; the provider never validates a real account. OIDC reports that an external authorization server is not configured.
 
 Enroll MFA, create a challenge, and verify with the displayed demo code `123456`. Try recovery, email verification/change, and the Age Signals account stub. Select **Expire session** or **Revoke session**, then observe protected-profile and refresh behavior. **Reset lab** clears the in-memory server account/session state. The server process must remain running during these exercises.
 
@@ -97,10 +111,10 @@ On a connected Pixel, run the Android Keystore/DataStore instrumentation checks:
 ## Lab boundaries
 
 - Email/password uses Argon2id password hashes and opaque in-memory sessions, but has no durable database, rate limiting, production email delivery, or deployment hardening. The verification code is returned only while `APP_ENV=development` is set.
-- Passkey options resemble WebAuthn DTOs, but no authenticator, attestation, origin, or signature verification runs.
+- Passkey registration and assertion verification use Yubico's WebAuthn server library and Android Credential Manager. Credential records, account state and ceremonies are in memory and disappear when Ktor restarts. This is a local learning service without durable storage, rate limiting, production deployment hardening or attestation trust evaluation. Passkey testing requires a public Digital Asset Links association and a compatible configured credential provider.
 - Google and Facebook results are simulated and provider tokens are not validated.
 - OAuth/OIDC with PKCE must use a real external authorization server and a native OIDC client in a later phase. This backend is not an authorization server.
 - Android offers in-memory, unencrypted DataStore, and Keystore-encrypted DataStore modes. These are training implementations; persisted bearer tokens are still sensitive and must be kept private.
-- Android API calls require HTTPS. Cleartext traffic is disabled; the debug app accepts user-installed CAs for the local Caddy setup. Other provider, passkey, recovery, MFA, and age assurance flows remain simulated.
+- Android API calls require HTTPS. Cleartext traffic is disabled; the debug app accepts user-installed CAs for the local Caddy API setup. Provider, recovery, MFA, email-change, and age-assurance flows remain simulated.
 
 See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), and [API contract](docs/api/openapi.yaml). Follow [AGENTS.md](AGENTS.md) when extending the lab.

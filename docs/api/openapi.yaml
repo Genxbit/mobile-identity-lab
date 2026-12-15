@@ -1,13 +1,15 @@
 openapi: 3.1.0
 info:
   title: Mobile Identity Lab API
-  version: 0.3.0
+  version: 0.4.0
   description: >-
     Platform-neutral contract. Email registration, verification, login, sessions,
     refresh and profile are implemented for local learning with in-memory account
-    state. Email delivery is simulated. Other identity flows are deterministic
-    stubs. This is not a production identity service. Lab controls are available
-    only when APP_ENV=development and LAB_CONTROLS_ENABLED=true.
+    state. Email delivery and non-passkey provider flows are simulated. Passkeys
+    use Credential Manager and Yubico WebAuthn verification but retain only
+    in-memory account, credential and ceremony state. This is not a production
+    identity service. Lab controls are available only when APP_ENV=development
+    and LAB_CONTROLS_ENABLED=true.
 servers:
   - url: https://localhost:8443
     description: Local HTTPS through Caddy; use the development machine LAN IP on a physical device.
@@ -71,8 +73,8 @@ paths:
     post:
       tags: [Passkeys]
       operationId: getPasskeyRegistrationOptions
-      summary: Return WebAuthn-shaped registration options (simulated challenge)
-      requestBody: {$ref: '#/components/requestBodies/PasskeyOptionsRequest'}
+      summary: Start a real passkey registration for the verified bearer account
+      security: [{bearerAuth: []}]
       responses:
         '200': {$ref: '#/components/responses/PasskeyOptionsResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
@@ -80,8 +82,9 @@ paths:
     post:
       tags: [Passkeys]
       operationId: verifyPasskeyRegistration
-      summary: Accept a simulated credential response; no attestation verification occurs
-      requestBody: {$ref: '#/components/requestBodies/PasskeyRegistrationVerificationRequest'}
+      summary: Verify and store a passkey registration response
+      security: [{bearerAuth: []}]
+      requestBody: {$ref: '#/components/requestBodies/PasskeyVerificationRequest'}
       responses:
         '200': {$ref: '#/components/responses/OperationResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
@@ -89,8 +92,7 @@ paths:
     post:
       tags: [Passkeys]
       operationId: getPasskeyAuthenticationOptions
-      summary: Return WebAuthn-shaped authentication options
-      requestBody: {$ref: '#/components/requestBodies/PasskeyOptionsRequest'}
+      summary: Start discoverable passkey authentication without an account identifier
       responses:
         '200': {$ref: '#/components/responses/PasskeyOptionsResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
@@ -98,8 +100,8 @@ paths:
     post:
       tags: [Passkeys]
       operationId: verifyPasskeyAuthentication
-      summary: Accept a simulated assertion; no signature or origin verification occurs
-      requestBody: {$ref: '#/components/requestBodies/PasskeyAuthenticationVerificationRequest'}
+      summary: Verify an assertion and issue a session
+      requestBody: {$ref: '#/components/requestBodies/PasskeyVerificationRequest'}
       responses:
         '200': {$ref: '#/components/responses/SessionResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
@@ -295,36 +297,16 @@ components:
               email: {type: string, format: email}
               password: {type: string, format: password, writeOnly: true}
               requireMfa: {type: boolean}
-    PasskeyOptionsRequest:
-      required: false
+    PasskeyVerificationRequest:
+      required: true
       content:
         application/json:
           schema:
             type: object
-            required: [email]
+            required: [ceremonyId, credentialJson]
             properties:
-              email: {type: string, format: email}
-    PasskeyRegistrationVerificationRequest:
-      required: false
-      content:
-        application/json:
-          schema:
-            type: object
-            required: [email, credential]
-            properties:
-              email: {type: string, format: email}
-              credential: {type: object, additionalProperties: true, description: Simulated platform response; never verified cryptographically.}
-    PasskeyAuthenticationVerificationRequest:
-      required: false
-      content:
-        application/json:
-          schema:
-            type: object
-            required: [email, credential]
-            properties:
-              email: {type: string, format: email}
-              credential: {type: object, additionalProperties: true, description: Simulated platform response; never verified cryptographically.}
-              requireMfa: {type: boolean}
+              ceremonyId: {type: string}
+              credentialJson: {type: string, description: Credential Manager WebAuthn response JSON, verified by the server library.}
     GoogleSignInRequest:
       required: false
       content:
@@ -446,7 +428,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/NonceResponse'}
     PasskeyOptionsResponse:
-      description: Simulated endpoint result; fields are demonstration data only.
+      description: Real WebAuthn options and a single-use ceremony identifier.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/PasskeyOptionsResponse'}
@@ -507,13 +489,10 @@ components:
       allOf:
         - {$ref: '#/components/schemas/IdentityApiResult'}
         - type: object
+          required: [ceremonyId, optionsJson]
           properties:
-            userId: {type: [string, 'null']}
-            webAuthn:
-              oneOf:
-                - {$ref: '#/components/schemas/RegistrationOptions'}
-                - {$ref: '#/components/schemas/AuthenticationOptions'}
-                - {type: 'null'}
+            ceremonyId: {type: string}
+            optionsJson: {type: string, description: Yubico WebAuthn options serialized for Android Credential Manager.}
     ProfileResponse:
       allOf:
         - {$ref: '#/components/schemas/IdentityApiResult'}
@@ -526,24 +505,3 @@ components:
         - type: object
           properties:
             capabilities: {type: object, additionalProperties: {type: string}}
-    RegistrationOptions:
-      type: object
-      required: [challenge, rp, user, pubKeyCredParams]
-      properties:
-        challenge: {type: string, description: Base64url-encoded simulated challenge.}
-        rp: {type: object, properties: {id: {type: string}, name: {type: string}}}
-        user: {type: object, properties: {id: {type: string}, name: {type: string}, displayName: {type: string}}}
-        pubKeyCredParams:
-          type: array
-          items: {type: object, properties: {type: {type: string, const: public-key}, alg: {type: integer}}}
-        timeout: {type: integer}
-        attestation: {type: string}
-        userVerification: {type: string}
-    AuthenticationOptions:
-      type: object
-      required: [challenge]
-      properties:
-        challenge: {type: string, description: Base64url-encoded simulated challenge.}
-        timeout: {type: integer}
-        allowCredentials: {type: array, items: {type: object, additionalProperties: {type: string}}}
-        userVerification: {type: string}
