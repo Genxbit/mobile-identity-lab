@@ -60,6 +60,7 @@ data class OperationResponse(
     override val message: String = "",
     val userId: String? = null,
     val sessionStatus: String? = null,
+    val demoCode: String? = null,
 ) : IdentityApiResult
 
 data class CodeResponse(
