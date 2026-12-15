@@ -2,6 +2,7 @@
 .gradle/
 build/
 .kotlin/
+**/build/
 
 # Local configuration file (sdk path, etc)
 local.properties
@@ -33,3 +34,6 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# macOS
+.DS_Store

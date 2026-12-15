@@ -1,0 +1,31 @@
+openapi: 3.1.0
+info:
+  title: Mobile Identity Lab API
+  version: 0.1.0
+  description: >-
+    Phase 1 backend contract. The health endpoint is only a local connectivity
+    probe; identity and authentication endpoints are not implemented.
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Check backend availability
+      description: Returns a simple status for local client connectivity checks.
+      responses:
+        '200':
+          description: The backend is available.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    const: ok
+              example:
+                status: ok
