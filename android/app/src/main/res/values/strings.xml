@@ -180,6 +180,8 @@
     <string name="this_demo_needs_an_external_authorization_server_to_try_oidc">This demo needs an external authorization server to try OIDC.</string>
     <string name="this_demo_session_was_revoked">This demo session was revoked.</string>
     <string name="token_storage">Token storage</string>
+    <string name="storage_applies_next_sign_in">Applies to the next sign-in.</string>
+    <string name="stored_credentials_unavailable">Saved credentials could not be opened. Sign in again.</string>
     <string name="try_passkey_sign_in">Try passkey sign-in</string>
     <string name="try_recovery_again">Try recovery again</string>
     <string name="turn_off_demo_verification">Turn off demo verification</string>

@@ -76,10 +76,22 @@ Try the passkey registration and authentication options to see the WebAuthn-shap
 
 Enroll MFA, create a challenge, and verify with the displayed demo code `123456`. Try recovery, email verification/change, and the Age Signals account stub. Select **Expire session** or **Revoke session**, then observe protected-profile and refresh behavior. **Reset lab** clears the in-memory server account/session state. The server process must remain running during these exercises.
 
+### Explore Android session handling
+
+In the signed-in **Session** screen, choose a token storage mode. The selection applies to the **next sign-in**, so sign out and sign in again to compare in-memory, unencrypted DataStore, and Keystore-encrypted DataStore. The encrypted option uses AES-GCM with a non-exportable key in Android Keystore. App backup is disabled, and the token DataStore file is explicitly excluded from cloud backup and device-to-device transfer. This is a learning comparison: Keystore protects stored bytes at rest, not a compromised/running app. In-memory tokens disappear when the app process ends; DataStore choices restore credentials after process recreation if the local backend session still exists.
+
+Choose Manual, Reactive, or Proactive refresh in session experiments. Reactive refresh occurs only after the protected profile returns HTTP 401 and retries that request once. Proactive refresh uses the expiry returned by the server and runs only while the app process remains alive. Force expiry/revocation to see invalid refresh clear local credentials. A network or server error preserves them so the learner can retry. The backend keeps session state in memory, so restarting it invalidates credentials persisted by the Android app.
+
 ## Verify the project
 
 ```sh
 ./gradlew :server:test :android:app:testDebugUnitTest :android:app:assembleDebug
+```
+
+On a connected Pixel, run the Android Keystore/DataStore instrumentation checks:
+
+```sh
+./gradlew :android:app:connectedDebugAndroidTest
 ```
 
 ## Lab boundaries
@@ -88,7 +100,7 @@ Enroll MFA, create a challenge, and verify with the displayed demo code `123456`
 - Passkey options resemble WebAuthn DTOs, but no authenticator, attestation, origin, or signature verification runs.
 - Google and Facebook results are simulated and provider tokens are not validated.
 - OAuth/OIDC with PKCE must use a real external authorization server and a native OIDC client in a later phase. This backend is not an authorization server.
-- Token-storage choices other than in-memory are labeled stubs and do not persist tokens. In-memory tokens are real bearer credentials for this local lab and must still be kept private.
+- Android offers in-memory, unencrypted DataStore, and Keystore-encrypted DataStore modes. These are training implementations; persisted bearer tokens are still sensitive and must be kept private.
 - Android API calls require HTTPS. Cleartext traffic is disabled; the debug app accepts user-installed CAs for the local Caddy setup. Other provider, passkey, recovery, MFA, and age assurance flows remain simulated.
 
 See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), and [API contract](docs/api/openapi.yaml). Follow [AGENTS.md](AGENTS.md) when extending the lab.

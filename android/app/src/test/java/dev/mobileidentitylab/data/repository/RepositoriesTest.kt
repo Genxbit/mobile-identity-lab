@@ -5,7 +5,8 @@ import dev.mobileidentitylab.data.remote.BackendAuthorizationInterceptor
 import dev.mobileidentitylab.data.remote.RetrofitIdentityApiServiceFactory
 import dev.mobileidentitylab.data.remote.dto.CredentialsRequest
 import dev.mobileidentitylab.domain.model.BackendConnectionStatus
-import dev.mobileidentitylab.domain.session.InMemoryTokenStorage
+import dev.mobileidentitylab.domain.session.TokenStorage
+import dev.mobileidentitylab.domain.session.StoredTokens
 import dev.mobileidentitylab.domain.model.TokenStorageMode
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -23,10 +24,12 @@ class RepositoriesTest {
     private val server = MockWebServer()
     private lateinit var developerToolsRepository: DeveloperToolsRepositoryImpl
     private lateinit var authenticationRepository: AuthenticationRepositoryImpl
+    private lateinit var sessionRepository: SessionRepositoryImpl
+    private lateinit var tokenStorage: TestTokenStorage
 
     @Before fun setUp() {
         server.start()
-        val tokenStorage = InMemoryTokenStorage()
+        tokenStorage = TestTokenStorage()
         runBlocking { tokenStorage.save("held-access", "held-refresh", TokenStorageMode.IN_MEMORY) }
         val authorizationInterceptor = BackendAuthorizationInterceptor(tokenStorage)
         val client = OkHttpClient.Builder().addInterceptor(authorizationInterceptor).build()
@@ -37,6 +40,7 @@ class RepositoriesTest {
         )
         developerToolsRepository = DeveloperToolsRepositoryImpl(apiProvider)
         authenticationRepository = AuthenticationRepositoryImpl(apiProvider)
+        sessionRepository = SessionRepositoryImpl(apiProvider, tokenStorage)
     }
 
     @After fun tearDown() = server.shutdown()
@@ -57,4 +61,37 @@ class RepositoriesTest {
         assertTrue(request.body.readUtf8().contains("\"email\":\"learner@example.test\""))
         assertNull(request.getHeader("Authorization"))
     }
+
+    @Test fun `session repository exposes invalid refresh as unauthorized for the session layer`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"message":"Refresh token is invalid"}"""))
+        val error = org.junit.Assert.assertThrows(ApiResponseException::class.java) {
+            runBlocking { sessionRepository.refreshSession(dev.mobileidentitylab.data.remote.dto.RefreshSessionRequest()) }
+        }
+        assertEquals(401, error.statusCode)
+        assertEquals("held-refresh", tokenStorage.refreshToken())
+        assertEquals("/api/v1/session/refresh", server.takeRequest().path)
+    }
+
+    @Test fun `temporary refresh server error preserves locally held token`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(503).setBody("""{"message":"Try again"}"""))
+        val error = org.junit.Assert.assertThrows(ApiResponseException::class.java) {
+            runBlocking { sessionRepository.refreshSession(dev.mobileidentitylab.data.remote.dto.RefreshSessionRequest()) }
+        }
+        assertEquals(503, error.statusCode)
+        assertEquals("held-refresh", tokenStorage.refreshToken())
+    }
+}
+
+private class TestTokenStorage : TokenStorage {
+    private var tokens: StoredTokens? = null
+    private var selected = TokenStorageMode.IN_MEMORY
+    override suspend fun save(accessToken: String?, refreshToken: String?, mode: TokenStorageMode) {
+        tokens = StoredTokens(requireNotNull(accessToken), requireNotNull(refreshToken), mode)
+    }
+    override suspend fun clear() { tokens = null }
+    override suspend fun selectMode(mode: TokenStorageMode) { selected = mode }
+    override suspend fun selectedMode() = selected
+    override suspend fun restore() = tokens
+    override fun accessToken() = tokens?.accessToken
+    override fun refreshToken() = tokens?.refreshToken
 }

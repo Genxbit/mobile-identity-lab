@@ -146,6 +146,7 @@ internal fun SessionExperiments(
                 DemoOptionMenu(state.refreshStrategy.label(), RefreshStrategy.entries.map { it.label() }, !busy) { index -> actions.selectRefreshStrategy(RefreshStrategy.entries[index]) }
                 Text(stringResource(R.string.token_storage), Modifier.padding(top = 10.dp, bottom = 4.dp), fontWeight = FontWeight.Medium)
                 DemoOptionMenu(state.tokenStorage.label(), TokenStorageMode.entries.map { it.label() }, !busy) { index -> actions.selectStorage(TokenStorageMode.entries[index]) }
+                Text(stringResource(R.string.storage_applies_next_sign_in), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.rotate_refresh_token), Modifier.weight(1f), fontWeight = FontWeight.Medium)
                     Switch(state.rotateRefreshToken, actions.setRotateRefreshToken, enabled = !busy)

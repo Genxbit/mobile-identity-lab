@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phase 2 established the complete learning surface with simulated behavior. Phase 3 made that surface demo-oriented. Phase 4 implements only the email identity and session foundation; other feature slices stay simulated until their roadmap phase. Keep future changes within the named phase, and update the [feature matrix](FEATURE_MATRIX.md) when implementation and tests are complete.
+Phase 2 established the complete learning surface with simulated behavior. Phase 3 made that surface demo-oriented. Phase 4 implemented the email identity and session foundation; Phase 5 added Android token storage and refresh experiments. Other feature slices stay simulated until their roadmap phase. Keep future changes within the named phase, and update the [feature matrix](FEATURE_MATRIX.md) when implementation and tests are complete.
 
 ## Phase 2 — Complete lab skeleton (complete)
 
@@ -29,11 +29,14 @@ Phase 2 established the complete learning surface with simulated behavior. Phase
 - Kept passkeys, federated providers, OIDC/PKCE, MFA, recovery, email changes, and age assurance as explicit stubs.
 - Added backend tests for registration/login, verification, protected profile, refresh rotation, and logout; Android repository/use-case behavior and app build checks remain part of the phase.
 
-## Phase 5 — Secure Android session handling (next)
+## Phase 5 — Secure Android session handling (complete)
 
-- Implement in-memory and DataStore storage comparisons, then Keystore-backed encryption with Android security APIs.
-- Implement manual, reactive and proactive refresh behavior and verify rotation/replay/error cases.
-- Keep tokens out of logs, UI, analytics, screenshots, and crash reports.
+- Added in-memory, intentionally unencrypted Preferences DataStore, and AES-GCM DataStore encrypted with an Android Keystore key. Storage mode selection applies to the next sign-in; active tokens do not move between stores.
+- Restores persisted credentials after backend configuration, validates the session, and attempts refresh when access credentials are no longer active. Invalid refresh credentials clear local tokens; transient failures retain them.
+- Added manual refresh, reactive refresh after protected-profile HTTP 401 with one retry, and best-effort in-process proactive refresh based on the server expiry. No background scheduling was added.
+- Added Pixel instrumentation coverage for DataStore and encrypted token restoration, clear behavior, and ciphertext tamper rejection. Android unit tests and debug build pass.
+- Android backup is disabled, with explicit Android 11 and Android 12+ exclusions for the token DataStore file. Tokens never appear in application logs or the UI. Keystore encryption is an at-rest learning exercise, not protection against a compromised running app.
+- Limitations: Ktor account/session state remains in memory; restarting the server invalidates restored tokens. Refresh-family revocation on reuse, durable server sessions, and broader concurrent-session policy remain future learning topics.
 
 ## Phase 6 — Passkeys and Credential Manager
 

@@ -18,7 +18,7 @@ import dev.mobileidentitylab.domain.auth.PlatformAuthenticator
 import dev.mobileidentitylab.domain.auth.StubPlatformAuthenticator
 import dev.mobileidentitylab.domain.auth.OidcPkceClient
 import dev.mobileidentitylab.domain.auth.StubOidcPkceClient
-import dev.mobileidentitylab.domain.session.InMemoryTokenStorage
+import dev.mobileidentitylab.data.session.AndroidTokenStorage
 import dev.mobileidentitylab.domain.session.InMemorySessionManager
 import dev.mobileidentitylab.domain.session.TokenStorage
 import dev.mobileidentitylab.domain.session.SessionManager
@@ -34,6 +34,6 @@ abstract class RepositoryModule {
 
     @Binds abstract fun bindPlatformAuthenticator(implementation: StubPlatformAuthenticator): PlatformAuthenticator
     @Binds abstract fun bindOidcPkceClient(implementation: StubOidcPkceClient): OidcPkceClient
-    @Binds abstract fun bindTokenStorage(implementation: InMemoryTokenStorage): TokenStorage
+    @Binds abstract fun bindTokenStorage(implementation: AndroidTokenStorage): TokenStorage
     @Binds abstract fun bindSessionManager(implementation: InMemorySessionManager): SessionManager
 }

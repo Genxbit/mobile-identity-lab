@@ -9,11 +9,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 interface TokenStorage {
-    suspend fun save(accessToken: String?, refreshToken: String?, mode: TokenStorageMode): String
+    suspend fun save(accessToken: String?, refreshToken: String?, mode: TokenStorageMode)
     suspend fun clear()
+    suspend fun selectMode(mode: TokenStorageMode)
+    suspend fun selectedMode(): TokenStorageMode
+    suspend fun restore(): StoredTokens?
     fun accessToken(): String?
     fun refreshToken(): String?
 }
+
+data class StoredTokens(val accessToken: String, val refreshToken: String, val mode: TokenStorageMode)
 
 interface SessionManager {
     val state: StateFlow<SessionSnapshot>
@@ -30,26 +35,6 @@ data class SessionSnapshot(
     val simulated: Boolean = true,
     val requiresMfa: Boolean = false,
 )
-
-@Singleton
-class InMemoryTokenStorage @Inject constructor() : TokenStorage {
-    private val lock = Any()
-    private var memoryTokens: Pair<String?, String?>? = null
-    override suspend fun save(accessToken: String?, refreshToken: String?, mode: TokenStorageMode): String = synchronized(lock) {
-        when (mode) {
-            TokenStorageMode.IN_MEMORY -> {
-                val current = memoryTokens
-                memoryTokens = (accessToken ?: current?.first) to (refreshToken ?: current?.second)
-                "Tokens held in app memory"
-            }
-            TokenStorageMode.DATASTORE -> { memoryTokens = null; "DataStore adapter is a stub; tokens were not persisted" }
-            TokenStorageMode.KEYSTORE_ENCRYPTED_DATASTORE -> { memoryTokens = null; "Keystore encrypted DataStore adapter is a stub; tokens were not persisted" }
-        }
-    }
-    override suspend fun clear() = synchronized(lock) { memoryTokens = null }
-    override fun accessToken(): String? = synchronized(lock) { memoryTokens?.first }
-    override fun refreshToken(): String? = synchronized(lock) { memoryTokens?.second }
-}
 
 @Singleton
 class InMemorySessionManager @Inject constructor(private val tokenStorage: TokenStorage) : SessionManager {

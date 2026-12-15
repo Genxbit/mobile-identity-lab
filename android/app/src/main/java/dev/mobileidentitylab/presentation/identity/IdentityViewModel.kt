@@ -22,6 +22,7 @@ import dev.mobileidentitylab.domain.repository.ProfileRepository
 import dev.mobileidentitylab.domain.repository.SessionRepository
 import dev.mobileidentitylab.domain.session.SessionManager
 import dev.mobileidentitylab.domain.session.SessionSnapshot
+import dev.mobileidentitylab.domain.session.TokenStorage
 import dev.mobileidentitylab.domain.usecase.FacebookSignInUseCase
 import dev.mobileidentitylab.domain.usecase.GoogleSignInUseCase
 import dev.mobileidentitylab.domain.usecase.PasskeyAuthenticationUseCase
@@ -34,6 +35,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 
 data class IdentityUiState(
@@ -46,6 +49,7 @@ data class IdentityUiState(
     val session: SessionSnapshot = SessionSnapshot(),
     val method: AuthenticationMethod = AuthenticationMethod.EMAIL_PASSWORD,
     val tokenStorage: TokenStorageMode = TokenStorageMode.IN_MEMORY,
+    val tokenExpiresInSeconds: Long? = null,
     val refreshStrategy: RefreshStrategy = RefreshStrategy.MANUAL,
     val rotateRefreshToken: Boolean = true,
     val validateNonce: Boolean = true,
@@ -83,6 +87,7 @@ class IdentityViewModel @Inject constructor(
     private val facebookSignIn: FacebookSignInUseCase,
     private val oidcPkceClient: OidcPkceClient,
     private val sessionManager: SessionManager,
+    private val tokenStorage: TokenStorage,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(
         IdentityUiState(
@@ -93,10 +98,13 @@ class IdentityViewModel @Inject constructor(
     )
     val uiState = mutableUiState.asStateFlow()
     private var proactiveRefresh: Job? = null
+    private val refreshMutex = Mutex()
 
     init {
-        configureBackendUrl(BuildConfig.API_BASE_URL)
         viewModelScope.launch {
+            developerToolsRepository.configureBaseUrl(BuildConfig.API_BASE_URL)
+            mutableUiState.update { it.copy(tokenStorage = tokenStorage.selectedMode()) }
+            restoreSession()
             sessionManager.state.collect { snapshot ->
                 mutableUiState.update { state ->
                     val sameSession = state.session.userId == snapshot.userId &&
@@ -135,6 +143,8 @@ class IdentityViewModel @Inject constructor(
                     )
                 }
                 event(context.getString(R.string.backend_url_updated))
+                mutableUiState.update { it.copy(tokenStorage = tokenStorage.selectedMode()) }
+                if (!originChanged) restoreSession()
             } catch (_: IllegalArgumentException) {
                 mutableUiState.update { it.copy(message = context.getString(R.string.invalid_backend_url)) }
             }
@@ -160,10 +170,15 @@ class IdentityViewModel @Inject constructor(
     }
 
     fun selectMethod(method: AuthenticationMethod) = mutableUiState.update { it.copy(method = method) }
-    fun selectStorage(mode: TokenStorageMode) = mutableUiState.update { it.copy(tokenStorage = mode) }
+    fun selectStorage(mode: TokenStorageMode) {
+        viewModelScope.launch {
+            tokenStorage.selectMode(mode)
+            mutableUiState.update { it.copy(tokenStorage = mode) }
+        }
+    }
     fun selectRefreshStrategy(strategy: RefreshStrategy) {
         mutableUiState.update { it.copy(refreshStrategy = strategy) }
-        if (strategy == RefreshStrategy.PROACTIVE && uiState.value.session.authenticated) scheduleProactiveRefresh()
+        if (strategy == RefreshStrategy.PROACTIVE && uiState.value.session.authenticated) scheduleProactiveRefresh(uiState.value.tokenExpiresInSeconds)
         else proactiveRefresh?.cancel()
     }
     fun setRotateRefreshToken(enabled: Boolean) = mutableUiState.update { it.copy(rotateRefreshToken = enabled) }
@@ -193,7 +208,7 @@ class IdentityViewModel @Inject constructor(
     fun registerPasskey(email: String) = submit(context.getString(R.string.passkey_registration_action), onResult = {
         mutableUiState.update { it.copy(demoPasskeyEmail = email) }
     }) { passkeyRegistration(email) }
-    fun refreshSession() = submit(context.getString(R.string.session_refresh_action)) { sessionRepository.refreshSession(RefreshSessionRequest(uiState.value.rotateRefreshToken)) }
+    fun refreshSession() = submit(context.getString(R.string.session_refresh_action)) { refreshSessionTokens() }
     fun loadSession() = submit(context.getString(R.string.session_status_action)) { sessionRepository.getSession() }
 
     fun loadProtectedProfile() {
@@ -209,17 +224,16 @@ class IdentityViewModel @Inject constructor(
         }) {
             try { profileRepository.getProtectedProfile() }
             catch (cancellation: CancellationException) { throw cancellation }
-            catch (error: Exception) {
-                if (uiState.value.refreshStrategy != RefreshStrategy.REACTIVE) throw error
-                val refreshed = sessionRepository.refreshSession(RefreshSessionRequest(uiState.value.rotateRefreshToken))
-                sessionManager.acceptSession(refreshed, uiState.value.tokenStorage)
+            catch (error: ApiResponseException) {
+                if (error.statusCode != 401 || uiState.value.refreshStrategy != RefreshStrategy.REACTIVE) throw error
+                refreshSessionTokens()
                 profileRepository.getProtectedProfile()
             }
         }
     }
 
     fun logout() = submit(context.getString(R.string.logout_action)) {
-        try { sessionRepository.logout() } finally { sessionManager.clear() }
+        try { sessionRepository.logout() } finally { proactiveRefresh?.cancel(); sessionManager.clear() }
     }
     fun expireSession() = submit(context.getString(R.string.session_expiration_action)) { developerToolsRepository.expireSession() }
     fun revokeSession() = submit(context.getString(R.string.session_revocation_action)) { developerToolsRepository.revokeSession() }
@@ -292,8 +306,9 @@ class IdentityViewModel @Inject constructor(
                 when (result) {
                     is SessionResponse -> {
                         sessionManager.acceptSession(result, uiState.value.tokenStorage)
+                        mutableUiState.update { it.copy(tokenExpiresInSeconds = result.expiresInSeconds) }
                         result.demoCode?.let { code -> mutableUiState.update { it.copy(demoCode = code) } }
-                        if (result.authenticated) scheduleProactiveRefresh()
+                        if (result.authenticated) scheduleProactiveRefresh(result.expiresInSeconds)
                     }
                     is OperationResponse -> {
                         result.sessionStatus?.let { status ->
@@ -326,18 +341,60 @@ class IdentityViewModel @Inject constructor(
         }
     }
 
-    private fun scheduleProactiveRefresh() {
+    private fun scheduleProactiveRefresh(expiresInSeconds: Long?) {
         if (uiState.value.refreshStrategy != RefreshStrategy.PROACTIVE) return
+        val delaySeconds = expiresInSeconds ?: return
         proactiveRefresh?.cancel()
         proactiveRefresh = viewModelScope.launch {
-            delay(240_000)
+            delay((delaySeconds - 30).coerceAtLeast(1) * 1_000)
             try {
-                val refreshed = sessionRepository.refreshSession(RefreshSessionRequest(uiState.value.rotateRefreshToken))
-                sessionManager.acceptSession(refreshed, uiState.value.tokenStorage)
+                val refreshed = refreshSessionTokens()
+                mutableUiState.update { it.copy(tokenExpiresInSeconds = refreshed.expiresInSeconds) }
                 mutableUiState.update { it.copy(message = refreshed.message) }
                 event(context.getString(R.string.session_refresh_completed))
+                scheduleProactiveRefresh(refreshed.expiresInSeconds)
             } catch (cancellation: CancellationException) { throw cancellation }
             catch (_: Exception) { failed(context.getString(R.string.session_refresh_action)) }
+        }
+    }
+
+    private suspend fun restoreSession() {
+        val stored = try { tokenStorage.restore() } catch (_: Exception) {
+            failed(context.getString(R.string.session_status_action), context.getString(R.string.stored_credentials_unavailable))
+            return
+        } ?: return
+        try {
+            val current = sessionRepository.getSession()
+            val restored = if (current.sessionStatus == "anonymous") {
+                refreshSessionTokens()
+            } else current
+            sessionManager.acceptSession(restored.copy(accessToken = null, refreshToken = null), stored.mode)
+            mutableUiState.update { it.copy(tokenExpiresInSeconds = restored.expiresInSeconds) }
+            restored.expiresInSeconds?.let(::scheduleProactiveRefresh)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: ApiResponseException) {
+            if (error.statusCode == 401) sessionManager.clear()
+            else failed(context.getString(R.string.session_status_action), error.message)
+        } catch (_: Exception) {
+            failed(context.getString(R.string.session_status_action))
+        }
+    }
+
+    private suspend fun refreshSessionTokens(): SessionResponse {
+        return refreshMutex.withLock {
+            try {
+                sessionRepository.refreshSession(RefreshSessionRequest(uiState.value.rotateRefreshToken)).also {
+                    sessionManager.acceptSession(it, uiState.value.tokenStorage)
+                    mutableUiState.update { state -> state.copy(tokenExpiresInSeconds = it.expiresInSeconds) }
+                }
+            } catch (error: ApiResponseException) {
+                if (error.statusCode == 401) {
+                    proactiveRefresh?.cancel()
+                    sessionManager.clear()
+                }
+                throw error
+            }
         }
     }
 
@@ -356,6 +413,7 @@ class IdentityViewModel @Inject constructor(
     private fun event(message: String) = mutableUiState.update { it.copy(events = (it.events + message).takeLast(30)) }
 
     fun clearCredentials() {
+        proactiveRefresh?.cancel()
         viewModelScope.launch { sessionManager.clear(); event(context.getString(R.string.local_credentials_cleared)) }
     }
 }
