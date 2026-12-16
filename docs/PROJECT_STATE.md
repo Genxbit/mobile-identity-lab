@@ -2,14 +2,14 @@
 
 ## Current checkpoint
 
-**Phases 2–8 implementation is complete.** The Android Compose app and Ktor backend provide local email/session flows, Credential Manager passkeys, Google Sign-In, Facebook Login, external OIDC authorization-code flow with PKCE, account recovery, and server-enforced TOTP MFA. Google, Meta and OIDC applications still need operator-supplied configuration; they were not registered or provisioned for this project, and live provider login remains unverified. A live Credential Manager passkey ceremony also remains unverified because Digital Asset Links and an accepting credential provider are not configured. These constraints apply to both physical devices and emulators where relevant. Accounts, MFA secrets, sessions and credentials disappear on server restart. Email delivery/change and age-assurance flows remain simulated. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
+**Phases 2–8 implementation is complete; Phase 9 remains simulated pending provider selection.** The Android Compose app and Ktor backend provide local email/session flows, Credential Manager passkeys, Google Sign-In, Facebook Login, external OIDC authorization-code flow with PKCE, account recovery, and server-enforced TOTP MFA. Google, Meta and OIDC applications still need operator-supplied configuration; they were not registered or provisioned for this project, and live provider login remains unverified. A live Credential Manager passkey ceremony also remains unverified because Digital Asset Links and an accepting credential provider are not configured. These constraints apply to both physical devices and emulators where relevant. Accounts, MFA secrets, sessions and credentials disappear on server restart. Email delivery/change remain simulated; age assurance is an explicit demo scenario with no age decision. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
 
 ## Phase 2 delivered
 
 - Android Compose identity interface with backend URL configuration, authentication methods, session and account controls, feature status, and a sanitized event log.
 - Retrofit endpoints grouped by API family and five Android repository contracts for authentication, session, account, profile, and developer tools. Multi-step authentication flows use focused use cases.
 - Hilt dependency injection, OkHttp networking, Timber logging, StateFlow UI state, focused Google/Facebook credential-provider interfaces, passkey/session/token-storage interfaces, and an AppAuth OIDC browser flow.
-- Ktor endpoint coverage for email/password, provider sign-in, sessions and refresh, MFA, recovery, email changes/verification, Age Signals account linkage, protected profile, and development controls. Phase 6 replaced the simulated passkey endpoints with the WebAuthn service.
+- Ktor endpoint coverage for email/password, provider sign-in, sessions and refresh, MFA, recovery, email changes/verification, simulated age-assurance scenario, protected profile, and development controls. Phase 6 replaced the simulated passkey endpoints with the WebAuthn service.
 - OpenAPI contract, architecture notes, feature matrix, and implementation roadmap.
 - Backend contract tests and Android repository/use-case unit tests.
 - Physical Pixel LAN workflow verified: the app reached the development backend and displayed `Available (HTTP 200)`. The current machine IP is intentionally not recorded here.
@@ -50,7 +50,7 @@ Google Sign-In obtains a provider ID token with Credential Manager; Facebook Log
 
 ## Next phase
 
-**Phase 9 — Age assurance.** Select and integrate a suitable provider/API, document data minimization and consent, and keep the demo selector from implying a real age decision.
+**Phase 9 — Age assurance.** The simulated scenario is clearly identified and makes no age decision. Select and approve a provider/API before planning a real integration; document its consent, data minimization, and response semantics first.
 
 ## Related documents
 

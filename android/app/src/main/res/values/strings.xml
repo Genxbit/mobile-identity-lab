@@ -41,7 +41,9 @@
     <string name="recovery_completion_action">Recovery completion</string>
     <string name="email_verification_action">Email verification</string>
     <string name="email_change_action">Email change</string>
-    <string name="age_assurance_link_action">Age assurance account link</string>
+    <string name="age_assurance_simulation_action">Age assurance simulation</string>
+    <string name="age_assurance_simulation_intro">Choose a demo scenario. No age assurance provider is connected.</string>
+    <string name="age_assurance_simulation_disclaimer">This self-selected value is sent to the local demo backend. It is not verified, does not affect access, and is not an age decision.</string>
     <string name="lab_capabilities_action">Lab capabilities</string>
     <string name="lab_reset_action">Lab reset</string>
     <string name="oidc_pkce_action">OIDC/PKCE</string>
@@ -59,7 +61,7 @@
     <string name="change_demo_email">Change demo email</string>
     <string name="check_health">Check health</string>
     <string name="choose_a_sign_in_method">Choose a sign-in method</string>
-    <string name="choose_age_range">Choose age range</string>
+    <string name="choose_age_range">Choose a demo scenario</string>
     <string name="clear_credentials">Clear credentials</string>
     <string name="clear_demo_accounts_and_sessions_on_the_local_backend">Clear demo accounts and sessions on the local backend.</string>
     <string name="confirm_email_change">Confirm email change</string>
@@ -108,7 +110,7 @@
     <string name="event_log">Event log</string>
     <string name="expire_demo_session">Expire demo session</string>
     <string name="explore">Explore</string>
-    <string name="explore_age_signals">Explore age signals</string>
+    <string name="explore_age_assurance">Explore age assurance</string>
     <string name="external_sign_in">External sign-in</string>
     <string name="facebook">Facebook</string>
     <string name="facebook_login">Facebook Login</string>
@@ -125,7 +127,6 @@
     <string name="manage_your_email">Manage your email</string>
     <string name="manual">Manual</string>
     <string name="new_test_email">New test email</string>
-    <string name="no_age_decision_was_made">No age decision was made.</string>
     <string name="no_email_will_be_sent">No email will be sent.</string>
     <string name="not_configured">Not configured</string>
     <string name="oidc">OIDC</string>

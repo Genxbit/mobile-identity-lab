@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 2–8 established the learning surface, demo UI, local identity/session foundation, Android token storage, passkeys, federated/OIDC sign-in, account recovery, and authenticator MFA. Email change and Age Signals remain simulated. Keep future changes within the named phase, and update the [feature matrix](FEATURE_MATRIX.md) when implementation and tests are complete.
+Phases 2–8 established the learning surface, demo UI, local identity/session foundation, Android token storage, passkeys, federated/OIDC sign-in, account recovery, and authenticator MFA. Email change and age assurance remain simulated. Keep future changes within the named phase, and update the [feature matrix](FEATURE_MATRIX.md) when implementation and tests are complete.
 
 ## Phase 2 — Complete lab skeleton (complete)
 
@@ -68,10 +68,12 @@ Phases 2–8 established the learning surface, demo UI, local identity/session f
 - Backend tests cover recovery response consistency, password replacement, session revocation, recovery/email verification attempt limits, TOTP enrollment, challenge expiry, attempt limits, and replay rejection. Backend tests, Android unit tests, and the debug APK build pass.
 - Email change remains a stub until accounts, sessions, passkeys, and provider mappings use stable account IDs instead of email keys. No real email delivery, database, external service, or recovery-code system was added.
 
-## Phase 9 — Age assurance
+## Phase 9 — Age assurance (simulated; provider selection pending)
 
-- Integrate an approved Age Signals provider/API when selected; document data minimization, consent, and response semantics.
-- Do not infer or fabricate age from the demo signal selector.
+- The current flow is an explicit simulation: the user selects a demo scenario, and the API acknowledges it without verifying age, linking a provider account, or changing access.
+- Select and approve an age assurance provider/API before any real integration. Then document its consent flow, supported regions, returned signal semantics, data requirements, and retention before implementation.
+- Keep provider-specific verification at the trusted boundary required by that provider. Do not treat client-selected values as evidence, infer or fabricate age, or collect date of birth or identity documents unless the selected provider requires them.
+- No external provider has been selected, registered, or provisioned for this phase.
 
 ## Phase 10 — Native iOS client
 

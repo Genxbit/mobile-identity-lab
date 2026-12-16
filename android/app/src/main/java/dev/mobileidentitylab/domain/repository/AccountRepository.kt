@@ -10,5 +10,5 @@ interface AccountRepository {
     suspend fun completeAccountRecovery(request: RecoveryCompletionRequest): OperationResponse
     suspend fun verifyEmail(request: EmailVerificationRequest): OperationResponse
     suspend fun requestEmailChange(request: EmailChangeRequest): CodeResponse
-    suspend fun linkAgeAssuranceAccount(request: AgeAssuranceRequest): ProfileResponse
+    suspend fun simulateAgeAssuranceScenario(request: AgeAssuranceScenarioRequest): OperationResponse
 }

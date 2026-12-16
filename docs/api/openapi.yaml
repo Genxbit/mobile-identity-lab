@@ -241,14 +241,15 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/CodeResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
-  /api/v1/age-assurance/account:
+  /api/v1/age-assurance/simulate:
     post:
       tags: [Account]
-      operationId: linkAgeSignalsAccount
-      summary: Simulate Age Signals account integration without an age decision
-      requestBody: {$ref: '#/components/requestBodies/AgeAssuranceRequest'}
+      operationId: simulateAgeAssuranceScenario
+      summary: Acknowledge a user-selected demo scenario without making an age decision
+      description: The scenario is client supplied and unverified. This simulated operation does not establish age, link an external provider account, or change access.
+      requestBody: {$ref: '#/components/requestBodies/AgeAssuranceScenarioRequest'}
       responses:
-        '200': {$ref: '#/components/responses/ProfileResponse'}
+        '200': {$ref: '#/components/responses/OperationResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
   /api/v1/profile:
     get:
@@ -418,15 +419,15 @@ components:
             required: [newEmail]
             properties:
               newEmail: {type: string, format: email}
-    AgeAssuranceRequest:
+    AgeAssuranceScenarioRequest:
       required: false
       content:
         application/json:
           schema:
             type: object
-            required: [ageSignal]
+            required: [scenario]
             properties:
-              ageSignal: {type: string, enum: [under-13, 13-15, 16-17, 18-plus, unknown]}
+              scenario: {type: string, enum: [under-13, 13-15, 16-17, 18-plus, unknown], description: User-selected demo input, not verified age or provider output.}
     EmptyRequest:
       required: false
       content:
@@ -470,7 +471,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/PasskeyOptionsResponse'}
     ProfileResponse:
-      description: Local protected profile or simulated account-linking result, depending on endpoint.
+      description: Local protected profile response.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ProfileResponse'}

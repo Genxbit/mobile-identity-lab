@@ -10,7 +10,7 @@ enum class IdentityOperation(val path: String, val method: String = "POST") {
     SESSION("/api/v1/session", "GET"), REFRESH("/api/v1/session/refresh"), LOGOUT("/api/v1/session/logout"),
     EXPIRE_SESSION("/api/v1/lab/session/expire"), REVOKE_SESSION("/api/v1/lab/session/revoke"),
     EMAIL_VERIFY("/api/v1/email/verify"), EMAIL_CHANGE("/api/v1/email/change"),
-    AGE_ACCOUNT("/api/v1/age-assurance/account"), PROFILE("/api/v1/profile", "GET"),
+    AGE_ASSURANCE_SCENARIO("/api/v1/age-assurance/simulate"), PROFILE("/api/v1/profile", "GET"),
     CAPABILITIES("/api/v1/lab/capabilities", "GET"), RESET("/api/v1/lab/reset");
 }
 
@@ -21,7 +21,7 @@ data class IdentityOperationRequest(
     val password: String? = null,
     val code: String? = null,
     val rotateRefreshToken: Boolean? = null,
-    val ageSignal: String? = null,
+    val scenario: String? = null,
 )
 
 data class IdentityOperationResponse(
@@ -101,7 +101,7 @@ class StubIdentityOperationService : IdentityOperationService {
                 pendingEmail = request.newEmail?.trim()?.lowercase() ?: fail("New email is required")
                 IdentityOperationResponse(message = "Simulated email change requested; use demo code 123456", demoCode = "123456")
             }
-            IdentityOperation.AGE_ACCOUNT -> IdentityOperationResponse(message = "Age Signals account integration is simulated; no age decision was made", profile = mapOf("status" to "not-connected", "signal" to (request.ageSignal ?: "unspecified")))
+            IdentityOperation.AGE_ASSURANCE_SCENARIO -> IdentityOperationResponse(message = "Simulated demo scenario received; no age assurance was performed")
             IdentityOperation.PROFILE -> {
                 if (!active) fail("Sign in to access the protected profile")
                 IdentityOperationResponse(message = "Simulated protected profile returned", authenticated = true, userId = currentUser, sessionStatus = "authenticated", profile = mapOf("email" to (currentUser ?: ""), "displayName" to "Lab Test User"))

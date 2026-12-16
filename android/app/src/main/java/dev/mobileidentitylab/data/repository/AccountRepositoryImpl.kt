@@ -13,5 +13,5 @@ class AccountRepositoryImpl @Inject constructor(private val apiProvider: Identit
     override suspend fun completeAccountRecovery(request: RecoveryCompletionRequest) = apiProvider.services().account.completeAccountRecovery(request).requireBody()
     override suspend fun verifyEmail(request: EmailVerificationRequest) = apiProvider.services().account.verifyEmail(request).requireBody()
     override suspend fun requestEmailChange(request: EmailChangeRequest) = apiProvider.services().account.requestEmailChange(request).requireBody()
-    override suspend fun linkAgeAssuranceAccount(request: AgeAssuranceRequest) = apiProvider.services().account.linkAgeAssuranceAccount(request).requireBody()
+    override suspend fun simulateAgeAssuranceScenario(request: AgeAssuranceScenarioRequest) = apiProvider.services().account.simulateAgeAssuranceScenario(request).requireBody()
 }

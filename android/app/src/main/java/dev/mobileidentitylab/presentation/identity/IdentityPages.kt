@@ -86,7 +86,7 @@ internal fun DemoContent(
     var demoEmail by rememberSaveable(page) { mutableStateOf("") }
     var demoCode by remember(page) { mutableStateOf("") }
     var recoveryPassword by remember(page) { mutableStateOf("") }
-    var ageSignal by rememberSaveable { mutableStateOf("16-17") }
+    var ageScenario by rememberSaveable { mutableStateOf("16-17") }
     var recoveryStarted by rememberSaveable(page) { mutableStateOf(false) }
     var verificationStarted by rememberSaveable(page) { mutableStateOf(false) }
     var experimentsExpanded by rememberSaveable { mutableStateOf(false) }
@@ -123,7 +123,7 @@ internal fun DemoContent(
                             ExploreDestination(stringResource(R.string.protect_an_account), R.drawable.ic_demo_shield_outline) { openExplorePage(DemoPage.ProtectAccount) }
                             ExploreDestination(stringResource(R.string.recover_access), R.drawable.ic_demo_recovery) { openExplorePage(DemoPage.Recovery) }
                             ExploreDestination(stringResource(R.string.manage_your_email), R.drawable.ic_demo_mail) { openExplorePage(DemoPage.ManageEmail) }
-                            ExploreDestination(stringResource(R.string.explore_age_signals), R.drawable.ic_demo_person, ageSignals = true) { openExplorePage(DemoPage.AgeSignals) }
+                            ExploreDestination(stringResource(R.string.explore_age_assurance), R.drawable.ic_demo_person, ageAssurance = true) { openExplorePage(DemoPage.AgeAssurance) }
                         }
                     }
                     DemoPage.PasskeySetup -> {
@@ -224,11 +224,12 @@ internal fun DemoContent(
                         }
                         CenterNote(stringResource(R.string.no_email_will_be_sent))
                     }
-                    DemoPage.AgeSignals -> {
-                        JourneyHeading(stringResource(R.string.explore_age_signals))
-                        AgeSignalPicker(ageSignal, { ageSignal = it })
-                        DemoButton(stringResource(R.string.run_demo), !busy, { actions.testAgeAssurance(ageSignal) }, loading = state.loadingOperation == stringResource(R.string.age_assurance_link_action))
-                        InfoBanner(stringResource(R.string.no_age_decision_was_made), R.drawable.ic_demo_info)
+                    DemoPage.AgeAssurance -> {
+                        JourneyHeading(stringResource(R.string.explore_age_assurance))
+                        Text(stringResource(R.string.age_assurance_simulation_intro))
+                        AgeAssuranceScenarioPicker(ageScenario, { ageScenario = it })
+                        DemoButton(stringResource(R.string.run_demo), !busy, { actions.testAgeAssurance(ageScenario) }, loading = state.loadingOperation == stringResource(R.string.age_assurance_simulation_action))
+                        InfoBanner(stringResource(R.string.age_assurance_simulation_disclaimer), R.drawable.ic_demo_info)
                     }
                     DemoPage.Methods -> {
                         IdentityArtwork(signedIn = false, compact = true)
@@ -548,7 +549,7 @@ private fun VerifyEmailPreview() = IdentityLabTheme { DemoContent(DemoPage.Verif
 
 @Preview(showBackground = true, widthDp = 360)
 @Composable
-private fun AgeSignalsPreview() = IdentityLabTheme { DemoContent(DemoPage.AgeSignals) }
+private fun AgeAssurancePreview() = IdentityLabTheme { DemoContent(DemoPage.AgeAssurance) }
 
 @Preview(showBackground = true, widthDp = 360)
 @Composable

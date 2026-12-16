@@ -22,6 +22,21 @@ import java.time.ZoneId
 
 class IdentityOperationContractTest {
     @Test
+    fun `age assurance scenario remains an explicit simulation with no decision`() = testApplication {
+        application { module(labControlsEnabled = false) }
+        val response = client.post("/api/v1/age-assurance/simulate") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"scenario":"18-plus"}""")
+        }
+
+        val body = response.bodyAsText()
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertTrue(body.contains("\"simulated\":true"))
+        assertTrue(body.contains("no age assurance was performed"))
+        assertFalse(body.contains("\"profile\""))
+    }
+
+    @Test
     fun `registration requires verification before login and protected profile`() = testApplication {
         application { module(emailIdentityService = InMemoryEmailIdentityService(exposeVerificationCode = true)) }
         val registered = client.post("/api/v1/auth/register") {

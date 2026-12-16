@@ -23,7 +23,7 @@ data class GoogleSignInRequest(val idToken: String)
 data class FacebookSignInRequest(val accessToken: String)
 data class OidcSignInRequest(val idToken: String)
 data class RefreshSessionRequest(val rotateRefreshToken: Boolean = true, val refreshToken: String? = null)
-data class AgeAssuranceRequest(val ageSignal: String)
+data class AgeAssuranceScenarioRequest(val scenario: String)
 
 data class SessionResponse(
     override val simulated: Boolean = true,

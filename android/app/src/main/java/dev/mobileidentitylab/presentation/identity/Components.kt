@@ -43,7 +43,7 @@ import dev.mobileidentitylab.R
 internal fun ExploreDestination(
     title: String,
     icon: Int,
-    ageSignals: Boolean = false,
+    ageAssurance: Boolean = false,
     onClick: () -> Unit,
 ) {
     OutlinedCard(
@@ -63,7 +63,7 @@ internal fun ExploreDestination(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(32.dp))
-                if (ageSignals) {
+                if (ageAssurance) {
                     Surface(
                         modifier = Modifier.align(Alignment.BottomEnd),
                     color = MaterialTheme.colorScheme.background,
@@ -165,7 +165,7 @@ internal fun DemoCodeCard(code: String) {
 }
 
 @Composable
-internal fun AgeSignalPicker(value: String, onSelect: (String) -> Unit) {
+internal fun AgeAssuranceScenarioPicker(value: String, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val options = listOf("under-13", "13-15", "16-17", "18-plus", "unknown")
     Surface(

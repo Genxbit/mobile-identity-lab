@@ -42,7 +42,7 @@ interface AccountApi {
     @POST("api/v1/account-recovery/complete") suspend fun completeAccountRecovery(@Body request: RecoveryCompletionRequest): Response<OperationResponse>
     @POST("api/v1/email/verify") suspend fun verifyEmail(@Body request: EmailVerificationRequest): Response<OperationResponse>
     @POST("api/v1/email/change") suspend fun requestEmailChange(@Body request: EmailChangeRequest): Response<CodeResponse>
-    @POST("api/v1/age-assurance/account") suspend fun linkAgeAssuranceAccount(@Body request: AgeAssuranceRequest): Response<ProfileResponse>
+    @POST("api/v1/age-assurance/simulate") suspend fun simulateAgeAssuranceScenario(@Body request: AgeAssuranceScenarioRequest): Response<OperationResponse>
 }
 
 interface ProfileApi {

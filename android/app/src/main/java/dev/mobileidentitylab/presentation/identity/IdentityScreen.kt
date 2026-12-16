@@ -44,7 +44,7 @@ import dev.mobileidentitylab.presentation.theme.IdentityLabTheme
 
 internal enum class DemoPage {
     Home, Explore, Methods, SignIn, Verify, SignedIn, Profile, Session, Tools, Panel,
-    PasskeySetup, ProtectAccount, Recovery, ManageEmail, ChangeEmail, VerifyEmail, AgeSignals,
+    PasskeySetup, ProtectAccount, Recovery, ManageEmail, ChangeEmail, VerifyEmail, AgeAssurance,
 }
 
 internal val SessionSnapshot.needsVerification
@@ -107,7 +107,7 @@ internal fun IdentityScreen(
             DemoPage.ChangeEmail -> DemoPage.ManageEmail
             DemoPage.VerifyEmail -> if (state.session.needsEmailVerification) DemoPage.Home else DemoPage.ManageEmail
             DemoPage.PasskeySetup, DemoPage.ProtectAccount, DemoPage.Recovery,
-            DemoPage.ManageEmail, DemoPage.AgeSignals -> DemoPage.Explore
+            DemoPage.ManageEmail, DemoPage.AgeAssurance -> DemoPage.Explore
             DemoPage.SignIn -> DemoPage.Methods
             DemoPage.Verify, DemoPage.SignedIn -> DemoPage.Session
             DemoPage.Tools -> toolsReturn
@@ -137,7 +137,7 @@ internal fun IdentityScreen(
                         if (shownPage in setOf(
                                 DemoPage.SignedIn, DemoPage.Profile,
                                 DemoPage.ProtectAccount, DemoPage.Recovery, DemoPage.ManageEmail,
-                                DemoPage.ChangeEmail, DemoPage.VerifyEmail, DemoPage.AgeSignals,
+                                DemoPage.ChangeEmail, DemoPage.VerifyEmail, DemoPage.AgeAssurance,
                             )) {
                             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
                                 Text(stringResource(R.string.simulated), Modifier.padding(horizontal = 14.dp, vertical = 7.dp),

@@ -303,7 +303,7 @@ class IdentityViewModel @Inject constructor(
         result
     }
     fun requestEmailChange(newEmail: String) = submit(context.getString(R.string.email_change_action)) { accountRepository.requestEmailChange(EmailChangeRequest(newEmail)) }
-    fun testAgeAssurance(ageSignal: String) = submit(context.getString(R.string.age_assurance_link_action)) { accountRepository.linkAgeAssuranceAccount(AgeAssuranceRequest(ageSignal)) }
+    fun testAgeAssurance(scenario: String) = submit(context.getString(R.string.age_assurance_simulation_action)) { accountRepository.simulateAgeAssuranceScenario(AgeAssuranceScenarioRequest(scenario)) }
     fun loadCapabilities() = submit(context.getString(R.string.lab_capabilities_action)) { developerToolsRepository.getCapabilities() }
     fun resetLab() = submit(context.getString(R.string.lab_reset_action), onResult = {
         mutableUiState.update { it.copy(demoPasskeyEmail = null, protectedProfile = null, mfaSetupSecret = null, mfaProvisioningUri = null, mfaEnabled = false) }
