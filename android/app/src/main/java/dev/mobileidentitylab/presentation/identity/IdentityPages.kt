@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -75,7 +74,6 @@ internal fun DemoContent(
     onPassword: (String) -> Unit = {},
     onCode: (String) -> Unit = {},
     actions: IdentityScreenCallbacks = IdentityScreenCallbacks(),
-    prepareVerification: () -> Unit = {},
     startDemo: () -> Unit = {},
     continueWithMethod: () -> Unit = {},
     openProfile: () -> Unit = {},
@@ -86,7 +84,8 @@ internal fun DemoContent(
     modifier: Modifier = Modifier,
 ) {
     var demoEmail by rememberSaveable(page) { mutableStateOf("") }
-    var demoCode by rememberSaveable(page) { mutableStateOf("") }
+    var demoCode by remember(page) { mutableStateOf("") }
+    var recoveryPassword by remember(page) { mutableStateOf("") }
     var ageSignal by rememberSaveable { mutableStateOf("16-17") }
     var recoveryStarted by rememberSaveable(page) { mutableStateOf(false) }
     var verificationStarted by rememberSaveable(page) { mutableStateOf(false) }
@@ -145,17 +144,21 @@ internal fun DemoContent(
                     }
                     DemoPage.ProtectAccount -> {
                         JourneyHeading(stringResource(R.string.protect_your_account))
-                        FeatureHero(R.drawable.ic_demo_shield_outline, stringResource(R.string.add_a_verification_step_to_your_demo_sign_in))
-                        DemoButton(if (state.requireMfa) stringResource(R.string.continue_to_sign_in) else stringResource(R.string.set_up_demo_verification), !busy) {
-                            if (!state.requireMfa) actions.setRequireMfa(true)
-                            openExplorePage(DemoPage.Methods)
-                        }
-                        if (state.requireMfa) {
-                            TextButton(
-                                onClick = { actions.setRequireMfa(false) },
-                                enabled = !busy,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.turn_off_demo_verification)) }
+                        FeatureHero(R.drawable.ic_demo_shield_outline, stringResource(R.string.mfa_server_enforced_description))
+                        if (state.mfaEnabled) {
+                            InfoBanner(stringResource(R.string.authenticator_is_enabled), R.drawable.ic_demo_shield, positive = true)
+                        } else if (state.mfaSetupSecret == null) {
+                            DemoButton(stringResource(R.string.set_up_authenticator), !busy && state.session.canOpenProfile, actions.enrollMfa,
+                                loading = state.loadingOperation == stringResource(R.string.mfa_enrollment_action))
+                            if (!state.session.canOpenProfile) CenterNote(stringResource(R.string.sign_in_before_mfa_setup))
+                        } else {
+                            JourneyBody(stringResource(R.string.add_this_key_to_authenticator))
+                            Text(state.mfaSetupSecret, style = MaterialTheme.typography.titleMedium)
+                            state.mfaProvisioningUri?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            JourneyField(demoCode, { demoCode = it }, stringResource(R.string.authenticator_code), !busy, KeyboardType.Number,
+                                leadingIcon = R.drawable.ic_demo_key)
+                            DemoButton(stringResource(R.string.confirm_authenticator), !busy && demoCode.length == 6,
+                                { actions.confirmMfaEnrollment(demoCode.trim()) }, loading = state.loadingOperation == stringResource(R.string.mfa_enrollment_action))
                         }
                     }
                     DemoPage.Recovery -> {
@@ -173,8 +176,12 @@ internal fun DemoContent(
                             state.demoCode?.let { DemoCodeCard(it) }
                             JourneyField(demoCode, { demoCode = it }, stringResource(R.string.demo_code), !busy, KeyboardType.Number,
                                 leadingIcon = R.drawable.ic_demo_key)
-                            DemoButton(stringResource(R.string.confirm_recovery), !busy && demoCode.isNotBlank(), {
-                                actions.completeAccountRecovery(demoEmail.trim(), demoCode.trim())
+                            JourneyField(recoveryPassword, { recoveryPassword = it }, stringResource(R.string.new_test_password), !busy, KeyboardType.Password,
+                                visualTransformation = PasswordVisualTransformation(),
+                                leadingIcon = R.drawable.ic_demo_lock)
+                            CenterNote(stringResource(R.string.test_account_password_requirement))
+                            DemoButton(stringResource(R.string.confirm_recovery), !busy && demoCode.isNotBlank() && recoveryPassword.isNotBlank(), {
+                                actions.completeAccountRecovery(demoEmail.trim(), demoCode.trim(), recoveryPassword)
                             }, loading = state.loadingOperation == stringResource(R.string.recovery_completion_action))
                         }
                     }
@@ -343,21 +350,10 @@ internal fun DemoContent(
                     DemoPage.Verify -> {
                         IdentityArtwork(signedIn = false, compact = true)
                         JourneyHeading(stringResource(R.string.verify_it_s_you))
-                        JourneyBody(stringResource(R.string.enter_the_demo_code_to_continue_the_sign_in))
-                        val demoCode = state.verificationCode
+                        JourneyBody(stringResource(R.string.enter_authenticator_code_to_continue_sign_in))
                         JourneyField(code, onCode, stringResource(R.string.demo_code), !busy, KeyboardType.NumberPassword,
                             leadingIcon = R.drawable.ic_demo_key)
-                        if (demoCode != null) DemoCodeCard(demoCode)
                         DemoButton(stringResource(R.string.verify), !busy && code.isNotBlank(), { actions.verifyMfa(code.trim()) }, loading = state.loadingOperation == stringResource(R.string.mfa_verification_action))
-                        OutlinedButton(
-                            onClick = prepareVerification, enabled = !busy,
-                            shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
-                        ) {
-                            if (state.loadingOperation == stringResource(R.string.get_demo_code_action)) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else Text(stringResource(R.string.get_demo_code), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        }
                     }
                     DemoPage.SignedIn -> {
                         Spacer(Modifier.height(32.dp))
@@ -487,7 +483,7 @@ private fun SignInLoadingPreview() = IdentityLabTheme {
 @Preview(showBackground = true, widthDp = 360)
 @Composable
 private fun VerificationPreview() = IdentityLabTheme {
-    DemoContent(DemoPage.Verify, IdentityUiState(verificationCode = "123456"))
+    DemoContent(DemoPage.Verify)
 }
 
 private val previewSession = SessionSnapshot(status = "authenticated", authenticated = true)
@@ -528,7 +524,9 @@ private fun PasskeySetupPreview() = IdentityLabTheme { DemoContent(DemoPage.Pass
 
 @Preview(showBackground = true, widthDp = 360)
 @Composable
-private fun ProtectAccountPreview() = IdentityLabTheme { DemoContent(DemoPage.ProtectAccount) }
+private fun ProtectAccountPreview() = IdentityLabTheme {
+    DemoContent(DemoPage.ProtectAccount, IdentityUiState(session = SessionSnapshot(status = "authenticated", authenticated = true)))
+}
 
 @Preview(showBackground = true, widthDp = 360)
 @Composable
@@ -582,7 +580,6 @@ private fun IdentityScreenPreview() = IdentityLabTheme {
     IdentityScreen(
         state = IdentityUiState(),
         actions = IdentityScreenCallbacks(),
-        prepareVerification = {},
         clearError = {},
     )
 }
@@ -593,7 +590,6 @@ private fun IdentityErrorDialogPreview() = IdentityLabTheme {
     IdentityScreen(
         state = IdentityUiState(operationFailed = true, operationErrorMessage = stringResource(R.string.couldn_t_reach_the_demo_backend)),
         actions = IdentityScreenCallbacks(),
-        prepareVerification = {},
         clearError = {},
     )
 }

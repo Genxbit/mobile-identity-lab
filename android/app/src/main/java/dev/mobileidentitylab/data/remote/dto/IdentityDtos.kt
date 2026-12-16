@@ -10,13 +10,13 @@ interface IdentityApiResult {
 data class CredentialsRequest(
     val email: String,
     val password: String,
-    val requireMfa: Boolean = false,
 )
 
 data class EmailRequest(val email: String)
 data class EmailChangeRequest(val newEmail: String)
-data class MfaVerificationRequest(val code: String)
-data class RecoveryCompletionRequest(val email: String, val code: String)
+data class MfaEnrollmentConfirmationRequest(val code: String)
+data class MfaVerificationRequest(val challengeId: String, val code: String)
+data class RecoveryCompletionRequest(val email: String, val code: String, val newPassword: String)
 data class EmailVerificationRequest(val code: String? = null)
 data class PasskeyVerificationRequest(val ceremonyId: String, val credentialJson: String)
 data class GoogleSignInRequest(val idToken: String)
@@ -32,6 +32,8 @@ data class SessionResponse(
     val userId: String? = null,
     val sessionStatus: String = "anonymous",
     val requiresMfa: Boolean = false,
+    val challengeId: String? = null,
+    val mfaEnabled: Boolean = false,
     val accessToken: String? = null,
     val refreshToken: String? = null,
     val expiresInSeconds: Long? = null,
@@ -44,6 +46,7 @@ data class OperationResponse(
     val userId: String? = null,
     val sessionStatus: String? = null,
     val demoCode: String? = null,
+    val mfaEnabled: Boolean? = null,
 ) : IdentityApiResult
 
 data class CodeResponse(
@@ -52,6 +55,13 @@ data class CodeResponse(
     val userId: String? = null,
     val challengeId: String? = null,
     val demoCode: String? = null,
+) : IdentityApiResult
+
+data class MfaSetupResponse(
+    override val simulated: Boolean = false,
+    override val message: String = "",
+    val secret: String? = null,
+    val provisioningUri: String? = null,
 ) : IdentityApiResult
 
 data class NonceResponse(

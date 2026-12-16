@@ -35,10 +35,10 @@ interface SessionApi {
 }
 
 interface AccountApi {
-    @POST("api/v1/mfa/enrollment") suspend fun enrollMfa(): Response<CodeResponse>
-    @POST("api/v1/mfa/challenge") suspend fun createMfaChallenge(): Response<CodeResponse>
+    @POST("api/v1/mfa/enrollment") suspend fun enrollMfa(): Response<MfaSetupResponse>
+    @POST("api/v1/mfa/enrollment/confirm") suspend fun confirmMfaEnrollment(@Body request: MfaEnrollmentConfirmationRequest): Response<OperationResponse>
     @POST("api/v1/mfa/verify") suspend fun verifyMfa(@Body request: MfaVerificationRequest): Response<SessionResponse>
-    @POST("api/v1/account-recovery") suspend fun startAccountRecovery(@Body request: EmailRequest): Response<CodeResponse>
+    @POST("api/v1/account-recovery") suspend fun startAccountRecovery(@Body request: EmailRequest): Response<OperationResponse>
     @POST("api/v1/account-recovery/complete") suspend fun completeAccountRecovery(@Body request: RecoveryCompletionRequest): Response<OperationResponse>
     @POST("api/v1/email/verify") suspend fun verifyEmail(@Body request: EmailVerificationRequest): Response<OperationResponse>
     @POST("api/v1/email/change") suspend fun requestEmailChange(@Body request: EmailChangeRequest): Response<CodeResponse>

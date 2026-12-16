@@ -55,11 +55,12 @@ data class IdentityUiState(
     val tokenExpiresInSeconds: Long? = null,
     val refreshStrategy: RefreshStrategy = RefreshStrategy.MANUAL,
     val rotateRefreshToken: Boolean = true,
-    val requireMfa: Boolean = false,
     val demoCode: String? = null,
+    val mfaSetupSecret: String? = null,
+    val mfaProvisioningUri: String? = null,
+    val mfaEnabled: Boolean = false,
     val profile: Map<String, String> = emptyMap(),
     val protectedProfile: Map<String, String>? = null,
-    val verificationCode: String? = null,
     val demoPasskeyEmail: String? = null,
     val features: Map<String, String> = DEFAULT_FEATURES,
     val events: List<String> = emptyList(),
@@ -72,8 +73,8 @@ data class IdentityUiState(
         val DEFAULT_FEATURES = mapOf(
             "email_password" to "implemented", "passkeys" to "implemented", "google_sign_in" to "configuration-required",
             "facebook_login" to "configuration-required", "oidc_pkce" to "configuration-required",
-            "token_storage" to "stubbed", "refresh_rotation" to "stubbed", "mfa" to "stubbed",
-            "account_recovery" to "stubbed", "email_management" to "stubbed", "age_assurance" to "stubbed",
+            "token_storage" to "stubbed", "refresh_rotation" to "stubbed", "mfa" to "implemented",
+            "account_recovery" to "implemented", "email_management" to "stubbed", "age_assurance" to "stubbed",
             "protected_profile" to "implemented", "session" to "implemented", "refresh" to "implemented",
         )
     }
@@ -117,7 +118,6 @@ class IdentityViewModel @Inject constructor(
                     state.copy(
                         session = snapshot,
                         protectedProfile = state.protectedProfile.takeIf { sameSession },
-                        verificationCode = state.verificationCode.takeIf { sameSession },
                     )
                 }
             }
@@ -136,6 +136,7 @@ class IdentityViewModel @Inject constructor(
                 if (originChanged) {
                     proactiveRefresh?.cancel()
                     sessionManager.clear()
+                    mutableUiState.update { it.copy(mfaEnabled = false) }
                 }
                 developerToolsRepository.configureBaseUrl(normalizedUrl)
                 mutableUiState.update {
@@ -190,23 +191,21 @@ class IdentityViewModel @Inject constructor(
         else proactiveRefresh?.cancel()
     }
     fun setRotateRefreshToken(enabled: Boolean) = mutableUiState.update { it.copy(rotateRefreshToken = enabled) }
-    fun setRequireMfa(enabled: Boolean) = mutableUiState.update { it.copy(requireMfa = enabled) }
-
     fun register(email: String, password: String) = submit(context.getString(R.string.email_registration_action)) {
-        authenticationRepository.register(CredentialsRequest(email, password, uiState.value.requireMfa))
+        authenticationRepository.register(CredentialsRequest(email, password))
     }
 
     fun login(email: String, password: String, activity: Activity) {
         when (uiState.value.method) {
             AuthenticationMethod.EMAIL_PASSWORD -> submit(context.getString(R.string.email_login_action)) {
-                authenticationRepository.login(CredentialsRequest(email, password, uiState.value.requireMfa))
+                authenticationRepository.login(CredentialsRequest(email, password))
             }
             AuthenticationMethod.PASSKEY -> submit(context.getString(R.string.passkey_login_action)) { passkeyAuthentication(activity) }
             AuthenticationMethod.GOOGLE -> submit(context.getString(R.string.google_sign_in_action)) {
-                googleSignIn(activity, uiState.value.requireMfa)
+                googleSignIn(activity)
             }
             AuthenticationMethod.FACEBOOK -> submit(context.getString(R.string.facebook_login_action)) {
-                facebookSignIn(activity, uiState.value.requireMfa)
+                facebookSignIn(activity)
             }
             AuthenticationMethod.OIDC_PKCE -> startOidcAuthorization()
         }
@@ -244,16 +243,37 @@ class IdentityViewModel @Inject constructor(
     }
     fun expireSession() = submit(context.getString(R.string.session_expiration_action)) { developerToolsRepository.expireSession() }
     fun revokeSession() = submit(context.getString(R.string.session_revocation_action)) { developerToolsRepository.revokeSession() }
-    fun prepareDemoVerification() = submit(context.getString(R.string.get_demo_code_action), onResult = { result ->
-        mutableUiState.update { it.copy(verificationCode = result.demoCode) }
+    fun enrollMfa() = submit(context.getString(R.string.mfa_enrollment_action), onResult = { result ->
+        mutableUiState.update { it.copy(mfaSetupSecret = result.secret, mfaProvisioningUri = result.provisioningUri) }
+    }) { accountRepository.enrollMfa() }
+    fun confirmMfaEnrollment(code: String) = submit(context.getString(R.string.mfa_enrollment_action), onResult = {
+        mutableUiState.update { it.copy(mfaSetupSecret = null, mfaProvisioningUri = null) }
     }) {
-        accountRepository.enrollMfa()
-        accountRepository.createMfaChallenge()
+        accountRepository.confirmMfaEnrollment(MfaEnrollmentConfirmationRequest(code))
     }
-    fun verifyMfa(code: String) = submit(context.getString(R.string.mfa_verification_action)) { accountRepository.verifyMfa(MfaVerificationRequest(code)) }
+    fun verifyMfa(code: String) = submit(context.getString(R.string.mfa_verification_action)) {
+        val challengeId = uiState.value.session.challengeId
+            ?: throw IllegalStateException(context.getString(R.string.mfa_challenge_missing))
+        accountRepository.verifyMfa(MfaVerificationRequest(challengeId, code))
+    }
     fun startAccountRecovery(email: String) = submit(context.getString(R.string.account_recovery_action)) { accountRepository.startAccountRecovery(EmailRequest(email)) }
-    fun completeAccountRecovery(email: String, code: String) = submit(context.getString(R.string.recovery_completion_action)) {
-        accountRepository.completeAccountRecovery(RecoveryCompletionRequest(email, code))
+    fun completeAccountRecovery(email: String, code: String, newPassword: String) = submit(context.getString(R.string.recovery_completion_action)) {
+        accountRepository.completeAccountRecovery(RecoveryCompletionRequest(email, code, newPassword)).also {
+            val currentEmail = uiState.value.session.userId?.trim()?.lowercase()
+            if (uiState.value.session.authenticated && currentEmail == email.trim().lowercase()) {
+                try {
+                    if (!sessionRepository.getSession().authenticated) {
+                        proactiveRefresh?.cancel()
+                        sessionManager.clear()
+                        mutableUiState.update { state -> state.copy(mfaEnabled = false) }
+                    }
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    // The recovery response is generic; validate local credentials on the next server request.
+                }
+            }
+        }
     }
     fun startEmailVerification() = submit(context.getString(R.string.email_verification_action)) {
         val request = EmailVerificationRequest()
@@ -286,8 +306,10 @@ class IdentityViewModel @Inject constructor(
     fun testAgeAssurance(ageSignal: String) = submit(context.getString(R.string.age_assurance_link_action)) { accountRepository.linkAgeAssuranceAccount(AgeAssuranceRequest(ageSignal)) }
     fun loadCapabilities() = submit(context.getString(R.string.lab_capabilities_action)) { developerToolsRepository.getCapabilities() }
     fun resetLab() = submit(context.getString(R.string.lab_reset_action), onResult = {
-        mutableUiState.update { it.copy(demoPasskeyEmail = null, protectedProfile = null) }
-    }) { developerToolsRepository.resetLab() }
+        mutableUiState.update { it.copy(demoPasskeyEmail = null, protectedProfile = null, mfaSetupSecret = null, mfaProvisioningUri = null, mfaEnabled = false) }
+    }) {
+        developerToolsRepository.resetLab().also { sessionManager.clear() }
+    }
 
     private fun startOidcAuthorization() {
         submit(context.getString(R.string.oidc_pkce_action), onResult = { result ->
@@ -321,14 +343,16 @@ class IdentityViewModel @Inject constructor(
                 when (result) {
                     is SessionResponse -> {
                         sessionManager.acceptSession(result, uiState.value.tokenStorage)
-                        mutableUiState.update { it.copy(tokenExpiresInSeconds = result.expiresInSeconds) }
+                        mutableUiState.update { it.copy(tokenExpiresInSeconds = result.expiresInSeconds, mfaEnabled = result.mfaEnabled) }
                         result.demoCode?.let { code -> mutableUiState.update { it.copy(demoCode = code) } }
                         if (result.authenticated) scheduleProactiveRefresh(result.expiresInSeconds)
                     }
                     is OperationResponse -> {
+                        result.mfaEnabled?.let { enabled -> mutableUiState.update { it.copy(mfaEnabled = enabled) } }
                         result.sessionStatus?.let { status ->
                             sessionManager.endSession(status, result.message)
                             proactiveRefresh?.cancel()
+                            mutableUiState.update { it.copy(mfaEnabled = false) }
                         }
                         result.demoCode?.let { code -> mutableUiState.update { it.copy(demoCode = code) } }
                     }
@@ -391,12 +415,15 @@ class IdentityViewModel @Inject constructor(
                 refreshSessionTokens()
             } else current
             sessionManager.acceptSession(restored.copy(accessToken = null, refreshToken = null), stored.mode)
-            mutableUiState.update { it.copy(tokenExpiresInSeconds = restored.expiresInSeconds) }
+            mutableUiState.update { it.copy(tokenExpiresInSeconds = restored.expiresInSeconds, mfaEnabled = restored.mfaEnabled) }
             restored.expiresInSeconds?.let(::scheduleProactiveRefresh)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: ApiResponseException) {
-            if (error.statusCode == 401) sessionManager.clear()
+            if (error.statusCode == 401) {
+                sessionManager.clear()
+                mutableUiState.update { it.copy(mfaEnabled = false) }
+            }
             else failed(context.getString(R.string.session_status_action), error.message)
         } catch (_: Exception) {
             failed(context.getString(R.string.session_status_action))
@@ -408,12 +435,13 @@ class IdentityViewModel @Inject constructor(
             try {
                 sessionRepository.refreshSession(RefreshSessionRequest(uiState.value.rotateRefreshToken)).also {
                     sessionManager.acceptSession(it, uiState.value.tokenStorage)
-                    mutableUiState.update { state -> state.copy(tokenExpiresInSeconds = it.expiresInSeconds) }
+                    mutableUiState.update { state -> state.copy(tokenExpiresInSeconds = it.expiresInSeconds, mfaEnabled = it.mfaEnabled) }
                 }
             } catch (error: ApiResponseException) {
                 if (error.statusCode == 401) {
                     proactiveRefresh?.cancel()
                     sessionManager.clear()
+                    mutableUiState.update { it.copy(mfaEnabled = false) }
                 }
                 throw error
             }
@@ -436,6 +464,10 @@ class IdentityViewModel @Inject constructor(
 
     fun clearCredentials() {
         proactiveRefresh?.cancel()
-        viewModelScope.launch { sessionManager.clear(); event(context.getString(R.string.local_credentials_cleared)) }
+        viewModelScope.launch {
+            sessionManager.clear()
+            mutableUiState.update { it.copy(mfaEnabled = false) }
+            event(context.getString(R.string.local_credentials_cleared))
+        }
     }
 }

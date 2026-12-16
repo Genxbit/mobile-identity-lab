@@ -14,6 +14,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.test.assertFalse
+import com.bastiaanjansen.otp.TOTPGenerator
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 
 class IdentityOperationContractTest {
     @Test
@@ -147,12 +152,108 @@ class IdentityOperationContractTest {
         assertTrue(authOptions.bodyAsText().contains("\"optionsJson\":"))
     }
 
+    @Test
+    fun `TOTP routes gate the sign in response until a one time code is verified`() = testApplication {
+        val clock = TestClock(Instant.parse("2026-01-01T00:00:00Z"))
+        val accounts = InMemoryEmailIdentityService(exposeVerificationCode = true, clock = clock)
+        application { module(emailIdentityService = accounts) }
+        val registeredBody = client.post("/api/v1/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(credentials)
+        }.bodyAsText()
+        val accessToken = jsonValue(registeredBody, "accessToken")
+        client.post("/api/v1/auth/email/verify") {
+            bearer(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody("""{"code":"${jsonValue(registeredBody, "demoCode")}"}""")
+        }
+
+        val setup = client.post("/api/v1/mfa/enrollment") { bearer(accessToken) }
+        assertEquals(HttpStatusCode.OK, setup.status)
+        val secret = jsonValue(setup.bodyAsText(), "secret")
+        val generator = TOTPGenerator.Builder(secret.toByteArray(Charsets.US_ASCII)).build()
+        assertEquals(HttpStatusCode.OK, client.post("/api/v1/mfa/enrollment/confirm") {
+            bearer(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody("""{"code":"${generator.at(clock.instant())}"}""")
+        }.status)
+
+        val pending = client.post("/api/v1/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(credentials)
+        }
+        val pendingBody = pending.bodyAsText()
+        assertEquals(HttpStatusCode.OK, pending.status)
+        assertTrue(pendingBody.contains("\"requiresMfa\":true"))
+        assertFalse(pendingBody.contains("accessToken"))
+        assertFalse(pendingBody.contains("refreshToken"))
+
+        clock.advanceSeconds(30)
+        val challengeId = jsonValue(pendingBody, "challengeId")
+        val verification = client.post("/api/v1/mfa/verify") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"challengeId":"$challengeId","code":"${generator.at(clock.instant())}"}""")
+        }
+        assertEquals(HttpStatusCode.OK, verification.status)
+        assertTrue(verification.bodyAsText().contains("accessToken"))
+    }
+
+    @Test
+    fun `recovery routes return generic responses and reset password while revoking sessions`() = testApplication {
+        val accounts = InMemoryEmailIdentityService(exposeVerificationCode = true)
+        application { module(emailIdentityService = accounts) }
+        val registeredBody = client.post("/api/v1/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(credentials)
+        }.bodyAsText()
+        val accessToken = jsonValue(registeredBody, "accessToken")
+        client.post("/api/v1/auth/email/verify") {
+            bearer(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody("""{"code":"${jsonValue(registeredBody, "demoCode")}"}""")
+        }
+
+        suspend fun start(email: String) = client.post("/api/v1/account-recovery") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"$email"}""")
+        }
+        val known = start("learner@example.test").bodyAsText()
+        val unknown = start("unknown@example.test").bodyAsText()
+        assertEquals(jsonValue(known, "message"), jsonValue(unknown, "message"))
+        val newPassword = "a new replacement password"
+        val unknownComplete = client.post("/api/v1/account-recovery/complete") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"unknown@example.test","code":"${jsonValue(unknown, "demoCode")}","newPassword":"$newPassword"}""")
+        }.bodyAsText()
+        val completed = client.post("/api/v1/account-recovery/complete") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"learner@example.test","code":"${jsonValue(known, "demoCode")}","newPassword":"$newPassword"}""")
+        }.bodyAsText()
+        assertEquals(jsonValue(completed, "message"), jsonValue(unknownComplete, "message"))
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/v1/profile") { bearer(accessToken) }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/v1/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(credentials)
+        }.status)
+        assertEquals(HttpStatusCode.OK, client.post("/api/v1/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"learner@example.test","password":"$newPassword"}""")
+        }.status)
+    }
+
     private fun io.ktor.client.request.HttpRequestBuilder.bearer(token: String) = header("Authorization", "Bearer $token")
 
     private fun jsonValue(body: String, key: String): String = assertNotNull(
         Regex("\\\"$key\\\":\\\"([^\\\"]+)\\\"").find(body)?.groupValues?.get(1),
         "$key should be present in response",
     )
+
+    private class TestClock(private var current: Instant) : Clock() {
+        override fun getZone(): ZoneId = ZoneId.of("UTC")
+        override fun withZone(zone: ZoneId): Clock = this
+        override fun instant(): Instant = current
+        fun advanceSeconds(seconds: Long) { current = current.plusSeconds(seconds) }
+    }
 
     private companion object {
         const val credentials = """{"email":"learner@example.test","password":"correct horse battery staple"}"""

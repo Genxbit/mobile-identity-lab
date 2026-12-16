@@ -37,7 +37,6 @@ fun IdentityRoute(viewModel: IdentityViewModel, modifier: Modifier = Modifier) {
     }
     IdentityScreen(
         state = state,
-        prepareVerification = viewModel::prepareDemoVerification,
         clearError = viewModel::clearOperationError,
         actions = IdentityScreenCallbacks(
             configureBackendUrl = viewModel::configureBackendUrl,
@@ -49,7 +48,8 @@ fun IdentityRoute(viewModel: IdentityViewModel, modifier: Modifier = Modifier) {
             selectStorage = viewModel::selectStorage,
             selectRefreshStrategy = viewModel::selectRefreshStrategy,
             setRotateRefreshToken = viewModel::setRotateRefreshToken,
-            setRequireMfa = viewModel::setRequireMfa,
+            enrollMfa = viewModel::enrollMfa,
+            confirmMfaEnrollment = viewModel::confirmMfaEnrollment,
             refreshSession = viewModel::refreshSession,
             loadProtectedProfile = viewModel::loadProtectedProfile,
             expireSession = viewModel::expireSession,
@@ -80,7 +80,8 @@ data class IdentityScreenCallbacks(
     val selectStorage: (TokenStorageMode) -> Unit = {},
     val selectRefreshStrategy: (RefreshStrategy) -> Unit = {},
     val setRotateRefreshToken: (Boolean) -> Unit = {},
-    val setRequireMfa: (Boolean) -> Unit = {},
+    val enrollMfa: () -> Unit = {},
+    val confirmMfaEnrollment: (String) -> Unit = {},
     val refreshSession: () -> Unit = {},
     val loadProtectedProfile: () -> Unit = {},
     val expireSession: () -> Unit = {},
@@ -89,7 +90,7 @@ data class IdentityScreenCallbacks(
     val logout: () -> Unit = {},
     val verifyMfa: (String) -> Unit = {},
     val startAccountRecovery: (String) -> Unit = {},
-    val completeAccountRecovery: (String, String) -> Unit = { _, _ -> },
+    val completeAccountRecovery: (String, String, String) -> Unit = { _, _, _ -> },
     val startEmailVerification: () -> Unit = {},
     val verifyEmail: (String) -> Unit = {},
     val requestEmailChange: (String) -> Unit = {},

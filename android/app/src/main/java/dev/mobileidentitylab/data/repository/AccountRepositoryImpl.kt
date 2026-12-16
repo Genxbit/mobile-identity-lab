@@ -7,7 +7,7 @@ import javax.inject.Inject
 
 class AccountRepositoryImpl @Inject constructor(private val apiProvider: IdentityApiProvider) : AccountRepository {
     override suspend fun enrollMfa() = apiProvider.services().account.enrollMfa().requireBody()
-    override suspend fun createMfaChallenge() = apiProvider.services().account.createMfaChallenge().requireBody()
+    override suspend fun confirmMfaEnrollment(request: MfaEnrollmentConfirmationRequest) = apiProvider.services().account.confirmMfaEnrollment(request).requireBody()
     override suspend fun verifyMfa(request: MfaVerificationRequest) = apiProvider.services().account.verifyMfa(request).requireBody()
     override suspend fun startAccountRecovery(request: EmailRequest) = apiProvider.services().account.startAccountRecovery(request).requireBody()
     override suspend fun completeAccountRecovery(request: RecoveryCompletionRequest) = apiProvider.services().account.completeAccountRecovery(request).requireBody()

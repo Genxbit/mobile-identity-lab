@@ -7,6 +7,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import com.bastiaanjansen.otp.TOTPGenerator
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 
 class InMemoryEmailIdentityServiceTest {
     @Test
@@ -210,7 +214,146 @@ class InMemoryEmailIdentityServiceTest {
         assertTrue(repeated.authenticated)
     }
 
+    @Test
+    fun `TOTP enrollment gates password sign in and rejects replay and expired challenges`() {
+        val clock = TestClock(Instant.parse("2026-01-01T00:00:00Z"))
+        val service = InMemoryEmailIdentityService(exposeVerificationCode = true, clock = clock)
+        val session = registerAndVerify(service)
+        val setup = service.enrollMfa(assertNotNull(session.accessToken))
+        val secret = assertNotNull(setup.secret)
+        val generator = TOTPGenerator.Builder(secret.toByteArray(Charsets.US_ASCII)).build()
+        service.confirmMfaEnrollment(assertNotNull(session.accessToken), MfaEnrollmentConfirmationRequest(generator.at(clock.instant())))
+
+        val firstLogin = service.login(CredentialRequest(EMAIL, PASSWORD))
+        assertTrue(firstLogin.requiresMfa)
+        assertEquals("mfa_pending", firstLogin.sessionStatus)
+        assertEquals(null, firstLogin.accessToken)
+        assertEquals(null, firstLogin.refreshToken)
+
+        clock.advanceSeconds(30)
+        val code = generator.at(clock.instant())
+        val completed = service.verifyMfa(MfaCodeRequest(code = code, challengeId = firstLogin.challengeId))
+        assertTrue(completed.authenticated)
+        assertNotNull(completed.accessToken)
+
+        val replayAttempt = service.login(CredentialRequest(EMAIL, PASSWORD))
+        val replay = assertFailsWith<IdentityOperationRequestException> {
+            service.verifyMfa(MfaCodeRequest(code = code, challengeId = replayAttempt.challengeId))
+        }
+        assertEquals(401, replay.statusCode)
+
+        val limitedAttempt = service.login(CredentialRequest(EMAIL, PASSWORD))
+        repeat(5) {
+            assertFailsWith<IdentityOperationRequestException> {
+                service.verifyMfa(MfaCodeRequest(code = code, challengeId = limitedAttempt.challengeId))
+            }
+        }
+        val lockedChallenge = assertFailsWith<IdentityOperationRequestException> {
+            service.verifyMfa(MfaCodeRequest(code = code, challengeId = limitedAttempt.challengeId))
+        }
+        assertEquals(401, lockedChallenge.statusCode)
+
+        val expiredAttempt = service.login(CredentialRequest(EMAIL, PASSWORD))
+        clock.advanceSeconds(181)
+        val expired = assertFailsWith<IdentityOperationRequestException> {
+            service.verifyMfa(MfaCodeRequest(code = generator.at(clock.instant()), challengeId = expiredAttempt.challengeId))
+        }
+        assertEquals(401, expired.statusCode)
+    }
+
+    @Test
+    fun `TOTP enrollment expires and locks after five invalid codes`() {
+        val clock = TestClock(Instant.parse("2026-01-01T00:00:00Z"))
+        val service = InMemoryEmailIdentityService(exposeVerificationCode = true, clock = clock)
+        val session = registerAndVerify(service)
+        val token = assertNotNull(session.accessToken)
+        val setup = service.enrollMfa(token)
+        val generator = TOTPGenerator.Builder(assertNotNull(setup.secret).toByteArray(Charsets.US_ASCII)).build()
+        val correctCode = generator.at(clock.instant())
+        val wrongCode = if (correctCode == "000000") "000001" else "000000"
+        repeat(5) {
+            assertFailsWith<IdentityOperationRequestException> {
+                service.confirmMfaEnrollment(token, MfaEnrollmentConfirmationRequest(wrongCode))
+            }
+        }
+        assertTrue(assertFailsWith<IdentityOperationRequestException> {
+            service.confirmMfaEnrollment(token, MfaEnrollmentConfirmationRequest(correctCode))
+        }.message!!.contains("start again"))
+
+        val secondSetup = service.enrollMfa(token)
+        val secondGenerator = TOTPGenerator.Builder(assertNotNull(secondSetup.secret).toByteArray(Charsets.US_ASCII)).build()
+        clock.advanceSeconds(181)
+        assertTrue(assertFailsWith<IdentityOperationRequestException> {
+            service.confirmMfaEnrollment(token, MfaEnrollmentConfirmationRequest(secondGenerator.at(clock.instant())))
+        }.message!!.contains("expired"))
+    }
+
+    @Test
+    fun `recovery has a generic response and resets password while revoking sessions`() {
+        val service = service()
+        val session = registerAndVerify(service)
+        val existing = service.startRecovery(RecoveryRequest(email = EMAIL))
+        val unknown = service.startRecovery(RecoveryRequest(email = "unknown@example.test"))
+        assertEquals(existing.message, unknown.message)
+        val code = assertNotNull(existing.demoCode)
+        val unknownCode = assertNotNull(unknown.demoCode)
+
+        val newPassword = "a newly chosen long password"
+        val unknownCompletion = service.completeRecovery(RecoveryRequest("unknown@example.test", unknownCode, newPassword))
+        assertFailsWith<IdentityOperationRequestException> {
+            service.completeRecovery(RecoveryRequest(EMAIL, code, "short"))
+        }
+        val completed = service.completeRecovery(RecoveryRequest(EMAIL, code, newPassword))
+        assertEquals(completed.message, unknownCompletion.message)
+        assertEquals("No active session", service.session(assertNotNull(session.accessToken)).message)
+        assertEquals(401, assertFailsWith<IdentityOperationRequestException> {
+            service.login(CredentialRequest(EMAIL, PASSWORD))
+        }.statusCode)
+        assertTrue(service.login(CredentialRequest(EMAIL, newPassword)).authenticated)
+    }
+
+    @Test
+    fun `registration email verification stops accepting codes after five failures`() {
+        val service = service()
+        val registered = register(service)
+        val token = assertNotNull(registered.accessToken)
+        val correctCode = assertNotNull(registered.demoCode)
+        val wrongCode = if (correctCode == "000000") "000001" else "000000"
+
+        repeat(5) {
+            assertFailsWith<IdentityOperationRequestException> {
+                service.verifyEmail(token, EmailVerificationRequest(wrongCode))
+            }
+        }
+        val lockedCode = assertFailsWith<IdentityOperationRequestException> {
+            service.verifyEmail(token, EmailVerificationRequest(correctCode))
+        }
+        assertTrue(lockedCode.message!!.contains("expired"))
+    }
+
+    @Test
+    fun `recovery code is locked after five wrong attempts`() {
+        val service = service()
+        registerAndVerify(service)
+        val code = assertNotNull(service.startRecovery(RecoveryRequest(email = EMAIL)).demoCode)
+        val wrongCode = if (code == "000000") "000001" else "000000"
+        repeat(5) {
+            assertFailsWith<IdentityOperationRequestException> {
+                service.completeRecovery(RecoveryRequest(EMAIL, wrongCode, "a replacement long password"))
+            }
+        }
+        assertTrue(service.completeRecovery(RecoveryRequest(EMAIL, code, "a replacement long password")).message.contains("If the recovery request is valid"))
+        assertTrue(service.login(CredentialRequest(EMAIL, PASSWORD)).authenticated)
+    }
+
     private fun service() = InMemoryEmailIdentityService(exposeVerificationCode = true)
+
+    private class TestClock(private var current: Instant) : Clock() {
+        override fun getZone(): ZoneId = ZoneId.of("UTC")
+        override fun withZone(zone: ZoneId): Clock = this
+        override fun instant(): Instant = current
+        fun advanceSeconds(seconds: Long) { current = current.plusSeconds(seconds) }
+    }
 
     private fun register(service: EmailIdentityService) =
         service.register(CredentialRequest(EMAIL, PASSWORD))

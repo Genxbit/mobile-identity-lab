@@ -61,7 +61,6 @@ internal val SessionSnapshot.canOpenProfile
 internal fun IdentityScreen(
     state: IdentityUiState,
     actions: IdentityScreenCallbacks,
-    prepareVerification: () -> Unit,
     clearError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -199,7 +198,6 @@ internal fun IdentityScreen(
                     onPassword = { password = it },
                     onCode = { code = it },
                     actions = actions,
-                    prepareVerification = prepareVerification,
                     startDemo = {
                         goTo(if (state.session.canOpenProfile || state.session.needsVerification) DemoPage.SignIn else DemoPage.Methods)
                     },

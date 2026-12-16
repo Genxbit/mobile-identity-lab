@@ -36,6 +36,21 @@ fun Route.identityRoutes(
     post("/api/v1/session/logout") {
         respondIdentity { call.respond(emailIdentityService.logout(call.bearerToken())) }
     }
+    post("/api/v1/mfa/enrollment") {
+        respondIdentity { call.respond(emailIdentityService.enrollMfa(call.bearerToken())) }
+    }
+    post("/api/v1/mfa/enrollment/confirm") {
+        respondIdentity { call.respond(emailIdentityService.confirmMfaEnrollment(call.bearerToken(), call.receive())) }
+    }
+    post("/api/v1/mfa/verify") {
+        respondIdentity { call.respond(emailIdentityService.verifyMfa(call.receive())) }
+    }
+    post("/api/v1/account-recovery") {
+        respondIdentity { call.respond(emailIdentityService.startRecovery(call.receive())) }
+    }
+    post("/api/v1/account-recovery/complete") {
+        respondIdentity { call.respond(emailIdentityService.completeRecovery(call.receive())) }
+    }
     get("/api/v1/profile") {
         respondIdentity { call.respond(emailIdentityService.profile(call.bearerToken())) }
     }

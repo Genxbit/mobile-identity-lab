@@ -32,7 +32,7 @@ class GoogleSignInUseCaseTest {
             override suspend fun getIdToken(activity: Activity, nonce: String) = "provider-issued-token"
         }
 
-        val result = GoogleSignInUseCase(repository, credentialProvider)(Activity(), false)
+        val result = GoogleSignInUseCase(repository, credentialProvider)(Activity())
 
         assertTrue(result.authenticated)
         assertEquals("provider-issued-token", received?.idToken)

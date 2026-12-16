@@ -15,6 +15,7 @@ dependencies {
     implementation("de.mkammerer:argon2-jvm:2.12")
     implementation("com.yubico:webauthn-server-core:2.10.1")
     implementation("com.nimbusds:nimbus-jose-jwt:10.11.1")
+    implementation("com.github.bastiaanjansen:otp-java:3.0.0")
     implementation("com.squareup.okhttp3:okhttp:5.3.0")
 
     testImplementation(kotlin("test"))

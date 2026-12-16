@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 2–6 established the learning surface, demo UI, local email/session foundation, Android token storage experiments, and the passkey implementation. Other feature slices stay simulated until their roadmap phase. Keep future changes within the named phase, and update the [feature matrix](FEATURE_MATRIX.md) when implementation and tests are complete.
+Phases 2–8 established the learning surface, demo UI, local identity/session foundation, Android token storage, passkeys, federated/OIDC sign-in, account recovery, and authenticator MFA. Email change and Age Signals remain simulated. Keep future changes within the named phase, and update the [feature matrix](FEATURE_MATRIX.md) when implementation and tests are complete.
 
 ## Phase 2 — Complete lab skeleton (complete)
 
@@ -56,10 +56,17 @@ Phases 2–6 established the learning surface, demo UI, local email/session foun
 - API contracts are typed; provider tokens are never logged. Missing configuration fails closed, and no provider falls back to a stub.
 - Automated server and Android contract/use-case tests plus the debug build pass. Live provider testing remains pending until the operator configures provider applications and the external OIDC issuer/redirect URI; no external resources were provisioned for this phase.
 
-## Phase 8 — Account protection and lifecycle
+## Phase 8 — Account protection and lifecycle (complete)
 
-- Implement MFA enrollment/challenges, recovery, email verification and email change using the selected identity platform.
-- Add explicit replay, expiry, rate-limit and account-enumeration learning cases with safe test accounts.
+- **8A — Recovery and verification:** Replace the generic dispatcher with explicit Ktor contracts for account recovery. Use short-lived, one-use codes; generic responses for known/unknown emails; bounded attempts/resends; Argon2id password replacement; and revoke active sessions. Keep delivery simulated and codes development-only. Apply attempt limits to registration email verification.
+- **8B — Authenticator MFA:** Enroll an authenticated account with RFC 6238 TOTP, activate enrollment only after code confirmation, and require MFA after every supported sign-in method when enabled. MFA challenges expire, limit attempts, and reject replayed time steps. Do not issue access/refresh tokens before verification.
+- Keep TOTP secrets, accounts, challenges, and sessions in memory for this learning phase. No recovery codes; lost authenticator access is handled by local lab reset. Do not implement cryptography directly.
+- Keep email change simulated. Defer a real email change until stable account IDs replace email as the key for accounts, sessions, passkeys, and provider mappings.
+- Test generic recovery responses, expiration, attempt limits, password replacement/session revocation, TOTP enrollment, challenge handling, and replay rejection.
+- Delivered explicit typed Ktor routes and Retrofit contracts for TOTP enrollment/confirmation, MFA verification, and password recovery; removed MFA/recovery from the generic simulated dispatcher.
+- The Compose flow sets up an authenticator for a signed-in account, prompts for an authenticator code on subsequent sign-ins, and collects a replacement password during recovery. The client never sends a user-selected MFA requirement.
+- Backend tests cover recovery response consistency, password replacement, session revocation, recovery/email verification attempt limits, TOTP enrollment, challenge expiry, attempt limits, and replay rejection. Backend tests, Android unit tests, and the debug APK build pass.
+- Email change remains a stub until accounts, sessions, passkeys, and provider mappings use stable account IDs instead of email keys. No real email delivery, database, external service, or recovery-code system was added.
 
 ## Phase 9 — Age assurance
 

@@ -9,8 +9,6 @@ enum class IdentityOperation(val path: String, val method: String = "POST") {
     PASSKEY_AUTHENTICATION_VERIFY("/api/v1/passkeys/authentication/verify"),
     SESSION("/api/v1/session", "GET"), REFRESH("/api/v1/session/refresh"), LOGOUT("/api/v1/session/logout"),
     EXPIRE_SESSION("/api/v1/lab/session/expire"), REVOKE_SESSION("/api/v1/lab/session/revoke"),
-    MFA_ENROLL("/api/v1/mfa/enrollment"), MFA_CHALLENGE("/api/v1/mfa/challenge"), MFA_VERIFY("/api/v1/mfa/verify"),
-    RECOVERY_START("/api/v1/account-recovery"), RECOVERY_COMPLETE("/api/v1/account-recovery/complete"),
     EMAIL_VERIFY("/api/v1/email/verify"), EMAIL_CHANGE("/api/v1/email/change"),
     AGE_ACCOUNT("/api/v1/age-assurance/account"), PROFILE("/api/v1/profile", "GET"),
     CAPABILITIES("/api/v1/lab/capabilities", "GET"), RESET("/api/v1/lab/reset");
@@ -22,7 +20,6 @@ data class IdentityOperationRequest(
     val newEmail: String? = null,
     val password: String? = null,
     val code: String? = null,
-    val requireMfa: Boolean? = null,
     val rotateRefreshToken: Boolean? = null,
     val ageSignal: String? = null,
 )
@@ -33,11 +30,9 @@ data class IdentityOperationResponse(
     val authenticated: Boolean = false,
     val userId: String? = null,
     val sessionStatus: String = "anonymous",
-    val requiresMfa: Boolean = false,
     val accessToken: String? = null,
     val refreshToken: String? = null,
     val expiresInSeconds: Long? = null,
-    val challengeId: String? = null,
     val demoCode: String? = null,
     val profile: Map<String, String>? = null,
     val capabilities: Map<String, String> = emptyMap(),
@@ -53,11 +48,6 @@ class StubIdentityOperationService : IdentityOperationService {
     private val users = linkedSetOf<String>()
     private var currentUser: String? = null
     private var active = false
-    private var mfaEnrolled = false
-    private var mfaPassed = false
-    private var mfaRequired = false
-    private var mfaChallengeActive = false
-    private var recoveryPendingEmail: String? = null
     private var pendingEmail: String? = null
     private var tokenVersion = 0
     private var lastRefreshToken = "lab-refresh-0"
@@ -69,12 +59,12 @@ class StubIdentityOperationService : IdentityOperationService {
                 if (email.isNullOrBlank()) fail("Email is required")
                 if (!users.add(email)) fail("An account already exists for this email")
                 currentUser = email
-                startSession(request.requireMfa == true, "Simulated account registered")
+                startSession("Simulated account registered")
             }
             IdentityOperation.LOGIN -> {
                 if (email.isNullOrBlank() || email !in users) fail("No lab account found for this email")
                 currentUser = email
-                startSession(request.requireMfa == true, "Simulated login succeeded")
+                startSession("Simulated login succeeded")
             }
             IdentityOperation.PASSKEY_REGISTRATION_OPTIONS,
             IdentityOperation.PASSKEY_REGISTRATION_VERIFY,
@@ -90,42 +80,12 @@ class StubIdentityOperationService : IdentityOperationService {
                 )
             }
             IdentityOperation.LOGOUT, IdentityOperation.REVOKE_SESSION -> {
-                active = false; mfaPassed = false
+                active = false
                 IdentityOperationResponse(message = "Simulated session revoked", sessionStatus = "revoked")
             }
             IdentityOperation.EXPIRE_SESSION -> {
-                active = false; mfaPassed = false
+                active = false
                 IdentityOperationResponse(message = "Simulated session expired", sessionStatus = "expired")
-            }
-            IdentityOperation.MFA_ENROLL -> {
-                if (currentUser == null) fail("Sign in before enrolling MFA")
-                mfaEnrolled = true
-                mfaChallengeActive = false
-                IdentityOperationResponse(message = "Simulated MFA enrollment created; use demo code 123456", demoCode = "123456", userId = currentUser)
-            }
-            IdentityOperation.MFA_CHALLENGE -> {
-                if (!mfaEnrolled) fail("Enroll MFA first")
-                mfaChallengeActive = true
-                IdentityOperationResponse(message = "Simulated MFA challenge created; use demo code 123456", challengeId = "lab-mfa-${currentUser}", demoCode = "123456")
-            }
-            IdentityOperation.MFA_VERIFY -> {
-                if (!mfaChallengeActive) fail("Create an MFA challenge first")
-                if (request.code != "123456") fail("Invalid demo MFA code")
-                mfaChallengeActive = false
-                mfaPassed = true
-                IdentityOperationResponse(message = "Simulated MFA challenge passed", authenticated = active, userId = currentUser, sessionStatus = if (active) "authenticated" else "anonymous")
-            }
-            IdentityOperation.RECOVERY_START -> {
-                if (email.isNullOrBlank() || email !in users) fail("No lab account found for this email")
-                recoveryPendingEmail = email
-                IdentityOperationResponse(message = "Simulated recovery started; use demo code 123456", demoCode = "123456")
-            }
-            IdentityOperation.RECOVERY_COMPLETE -> {
-                if (recoveryPendingEmail == null) fail("Start account recovery first")
-                if (request.email != null && request.email.trim().lowercase() != recoveryPendingEmail) fail("Recovery request does not match this test account")
-                if (request.code != "123456") fail("Invalid demo recovery code")
-                recoveryPendingEmail = null
-                IdentityOperationResponse(message = "Simulated account recovery completed")
             }
             IdentityOperation.EMAIL_VERIFY -> {
                 if (currentUser == null) fail("Sign in before verifying email")
@@ -144,7 +104,6 @@ class StubIdentityOperationService : IdentityOperationService {
             IdentityOperation.AGE_ACCOUNT -> IdentityOperationResponse(message = "Age Signals account integration is simulated; no age decision was made", profile = mapOf("status" to "not-connected", "signal" to (request.ageSignal ?: "unspecified")))
             IdentityOperation.PROFILE -> {
                 if (!active) fail("Sign in to access the protected profile")
-                if (mfaRequired && !mfaPassed) fail("Complete MFA to access the protected profile")
                 IdentityOperationResponse(message = "Simulated protected profile returned", authenticated = true, userId = currentUser, sessionStatus = "authenticated", profile = mapOf("email" to (currentUser ?: ""), "displayName" to "Lab Test User"))
             }
             IdentityOperation.CAPABILITIES -> {
@@ -159,6 +118,8 @@ class StubIdentityOperationService : IdentityOperationService {
                         action.name.lowercase() to if (action.name.lowercase() in implemented) "implemented" else "stubbed"
                     } + mapOf(
                         "passkeys" to "implemented",
+                        "mfa" to "implemented",
+                        "account_recovery" to "implemented",
                         "google_sign_in" to "configuration-required",
                         "facebook_login" to "configuration-required",
                         "oidc_pkce" to "configuration-required",
@@ -170,22 +131,21 @@ class StubIdentityOperationService : IdentityOperationService {
     }
 
     override suspend fun reset(): IdentityOperationResponse {
-        users.clear(); currentUser = null; active = false; mfaEnrolled = false; mfaPassed = false; mfaRequired = false; mfaChallengeActive = false; recoveryPendingEmail = null; pendingEmail = null; tokenVersion = 0; lastRefreshToken = "lab-refresh-0"
+        users.clear(); currentUser = null; active = false; pendingEmail = null; tokenVersion = 0; lastRefreshToken = "lab-refresh-0"
         return IdentityOperationResponse(message = "Lab state reset", sessionStatus = "anonymous")
     }
 
-    private fun startSession(requireMfa: Boolean, message: String): IdentityOperationResponse {
-        active = true; mfaRequired = requireMfa; mfaPassed = !requireMfa
+    private fun startSession(message: String): IdentityOperationResponse {
+        active = true
         tokenVersion++
-        val response = tokenResponse(message)
-        return response.copy(requiresMfa = requireMfa, userId = currentUser)
+        return tokenResponse(message).copy(userId = currentUser)
     }
 
     private fun tokenResponse(message: String, rotateRefreshToken: Boolean = true): IdentityOperationResponse {
         if (rotateRefreshToken || lastRefreshToken == "lab-refresh-0") lastRefreshToken = "lab-refresh-$tokenVersion"
         return IdentityOperationResponse(
             message = message, authenticated = active, userId = currentUser,
-            sessionStatus = when { !active -> "anonymous"; mfaRequired && !mfaPassed -> "mfa_pending"; else -> "authenticated" },
+            sessionStatus = if (active) "authenticated" else "anonymous",
             accessToken = "lab-access-$tokenVersion", refreshToken = lastRefreshToken, expiresInSeconds = 300,
         )
     }
@@ -193,8 +153,7 @@ class StubIdentityOperationService : IdentityOperationService {
     private fun session() = IdentityOperationResponse(
         message = if (active) "Simulated session is active" else "No active session",
         authenticated = active, userId = currentUser,
-        sessionStatus = when { !active -> "anonymous"; mfaRequired && !mfaPassed -> "mfa_pending"; else -> "authenticated" },
-        requiresMfa = mfaRequired && !mfaPassed,
+        sessionStatus = if (active) "authenticated" else "anonymous",
     )
 
     private fun fail(message: String): Nothing = throw IdentityOperationRequestException(message)

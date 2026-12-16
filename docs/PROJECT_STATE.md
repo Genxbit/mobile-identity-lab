@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-**Phases 2–7 implementation is complete.** The Android Compose app and Ktor backend provide local email/session flows, Credential Manager passkeys, Google Sign-In, Facebook Login, and an external OIDC authorization-code flow with PKCE. The server verifies provider credentials before issuing local sessions. Google, Meta and OIDC applications still need operator-supplied configuration; they were not registered or provisioned for this project, and live provider login remains unverified. A live Credential Manager passkey ceremony also remains unverified because Digital Asset Links and an accepting credential provider are not configured. These constraints apply to both physical devices and emulators where relevant. Accounts, sessions and credentials disappear on server restart. MFA, recovery, email change, and age-assurance flows remain simulated. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
+**Phases 2–8 implementation is complete.** The Android Compose app and Ktor backend provide local email/session flows, Credential Manager passkeys, Google Sign-In, Facebook Login, external OIDC authorization-code flow with PKCE, account recovery, and server-enforced TOTP MFA. Google, Meta and OIDC applications still need operator-supplied configuration; they were not registered or provisioned for this project, and live provider login remains unverified. A live Credential Manager passkey ceremony also remains unverified because Digital Asset Links and an accepting credential provider are not configured. These constraints apply to both physical devices and emulators where relevant. Accounts, MFA secrets, sessions and credentials disappear on server restart. Email delivery/change and age-assurance flows remain simulated. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
 
 ## Phase 2 delivered
 
@@ -18,7 +18,9 @@
 ## Security and simulation notes
 
 - Implemented email registration/login and session endpoints return `simulated: false`. Passwords are Argon2id-hashed, and access/refresh tokens are opaque random values stored as hashes on the server. Account/session persistence, rate limiting, and real email delivery are out of scope.
-- Email verification is a ten-minute, one-time local account-state transition. The development code is returned to the same app session, so it does not prove mailbox access; no email is sent.
+- Email verification is a ten-minute, one-time local account-state transition with a five-attempt limit. The development code is returned to the same app session, so it does not prove mailbox access; no email is sent.
+- Password recovery uses expiring one-time local codes, generic responses and bounded attempts. Development code delivery is shown in-app; successful recovery updates the Argon2id hash and revokes existing sessions. There is no email delivery or persistent storage.
+- Authenticator MFA uses an RFC 6238 library, requires an authenticated account for enrollment, gates every session issuance path, and issues no tokens until challenge verification. Challenge expiry, attempt limits and TOTP time-step replay rejection are covered. Secrets are volatile in-memory; authenticator loss requires local lab reset.
 - Passkey ceremonies are verified with Yubico's WebAuthn server library; automated tests cover signatures, challenge, origin/RP binding, expiry, replay, and account binding. Attestation trust is not evaluated, and live device/provider validation remains pending.
 - Google and Facebook use native provider SDKs; Ktor validates the ID/access tokens against provider configuration. Provider app setup is operator-owned and no email-based auto-linking occurs.
 - Android supports in-memory tokens, intentionally unencrypted DataStore, and AES-GCM encrypted DataStore using Android Keystore. Storage selection applies on next sign-in. Keystore protects stored bytes at rest but does not protect secrets from a compromised/running app. Never use personal passwords or credentials.
@@ -48,7 +50,7 @@ Google Sign-In obtains a provider ID token with Credential Manager; Facebook Log
 
 ## Next phase
 
-**Phase 8 — Account protection and lifecycle.**
+**Phase 9 — Age assurance.** Select and integrate a suitable provider/API, document data minimization and consent, and keep the demo selector from implying a real age decision.
 
 ## Related documents
 

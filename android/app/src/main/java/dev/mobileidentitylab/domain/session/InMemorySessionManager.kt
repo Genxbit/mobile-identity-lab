@@ -34,6 +34,7 @@ data class SessionSnapshot(
     val authenticated: Boolean = false,
     val simulated: Boolean = true,
     val requiresMfa: Boolean = false,
+    val challengeId: String? = null,
 )
 
 @Singleton
@@ -42,8 +43,9 @@ class InMemorySessionManager @Inject constructor(private val tokenStorage: Token
     override val state: StateFlow<SessionSnapshot> = mutableState.asStateFlow()
 
     override suspend fun acceptSession(response: SessionResponse, mode: TokenStorageMode) {
-        if (response.accessToken != null || response.refreshToken != null) tokenStorage.save(response.accessToken, response.refreshToken, mode)
-        mutableState.value = SessionSnapshot(response.sessionStatus, response.userId, response.message, response.authenticated, response.simulated, response.requiresMfa)
+        if (response.requiresMfa) tokenStorage.clear()
+        else if (response.accessToken != null || response.refreshToken != null) tokenStorage.save(response.accessToken, response.refreshToken, mode)
+        mutableState.value = SessionSnapshot(response.sessionStatus, response.userId, response.message, response.authenticated, response.simulated, response.requiresMfa, response.challengeId)
     }
 
     override suspend fun endSession(status: String, message: String) {

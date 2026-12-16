@@ -34,8 +34,9 @@
     <string name="logout_action">Logout</string>
     <string name="session_expiration_action">Session expiration</string>
     <string name="session_revocation_action">Session revocation</string>
-    <string name="get_demo_code_action">Get demo code</string>
     <string name="mfa_verification_action">MFA verification</string>
+    <string name="mfa_enrollment_action">Authenticator setup</string>
+    <string name="mfa_challenge_missing">The sign-in challenge is missing. Sign in again.</string>
     <string name="account_recovery_action">Account recovery</string>
     <string name="recovery_completion_action">Recovery completion</string>
     <string name="email_verification_action">Email verification</string>
@@ -51,7 +52,6 @@
     <string name="test_email_placeholder">learner@example.test</string>
     <string name="new_email_placeholder">example.test+new@example.test</string>
     <string name="age_18_plus">18+</string>
-    <string name="add_a_verification_step_to_your_demo_sign_in">Add a verification step to your demo sign-in.</string>
     <string name="back">Back</string>
     <string name="backend_base_url">Backend base URL</string>
     <string name="backend_connection">Backend connection</string>
@@ -64,6 +64,15 @@
     <string name="clear_demo_accounts_and_sessions_on_the_local_backend">Clear demo accounts and sessions on the local backend.</string>
     <string name="confirm_email_change">Confirm email change</string>
     <string name="confirm_recovery">Confirm recovery</string>
+    <string name="new_test_password">New test password</string>
+    <string name="authenticator_code">Authenticator code</string>
+    <string name="confirm_authenticator">Confirm authenticator</string>
+    <string name="set_up_authenticator">Set up an authenticator</string>
+    <string name="mfa_server_enforced_description">Add an authenticator app. The server will require its code at your next sign-in.</string>
+    <string name="authenticator_is_enabled">Authenticator verification is enabled for this account.</string>
+    <string name="sign_in_before_mfa_setup">Sign in and verify your email before setting up MFA.</string>
+    <string name="add_this_key_to_authenticator">Add this key to your authenticator app, then enter its current code to confirm setup.</string>
+    <string name="enter_authenticator_code_to_continue_sign_in">Enter the current code from your authenticator app to finish signing in.</string>
     <string name="confirm_the_change_with_the_demo_code">Confirm the change with the demo code.</string>
     <string name="confirm_your_demo_email_address">Confirm your demo email address.</string>
     <string name="continue_action">Continue</string>
@@ -96,7 +105,6 @@
     <string name="email_password">Email / password</string>
     <string name="enter_a_test_email">Enter a test email.</string>
     <string name="enter_a_test_email_and_password">Enter a test email and password.</string>
-    <string name="enter_the_demo_code_to_continue_the_sign_in">Enter the demo code to continue the sign-in.</string>
     <string name="event_log">Event log</string>
     <string name="expire_demo_session">Expire demo session</string>
     <string name="explore">Explore</string>
@@ -107,7 +115,6 @@
     <string name="feature_status">Feature status</string>
     <string name="finish_account_recovery">Finish account recovery</string>
     <string name="finish_the_demo_verification_step_to_open_your_profile">Finish the demo verification step to open your profile.</string>
-    <string name="get_demo_code">Get demo code</string>
     <string name="google">Google</string>
     <string name="google_sign_in">Google Sign-In</string>
     <string name="hide_test_password">Hide test password</string>
@@ -182,7 +189,6 @@
     <string name="storage_applies_next_sign_in">Applies to the next sign-in.</string>
     <string name="stored_credentials_unavailable">Saved credentials could not be opened. Sign in again.</string>
     <string name="try_passkey_sign_in">Try passkey sign-in</string>
-    <string name="turn_off_demo_verification">Turn off demo verification</string>
     <string name="under_13">Under 13</string>
     <string name="unknown">Unknown</string>
     <string name="use_a_demo_passkey_with_a_test_account">Use a demo passkey with a test account.</string>

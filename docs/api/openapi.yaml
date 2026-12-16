@@ -180,25 +180,27 @@ paths:
     post:
       tags: [MFA]
       operationId: enrollMfa
-      summary: Create simulated MFA enrollment; demo code is 123456
+      summary: Start TOTP enrollment for the authenticated account
+      security: [{bearerAuth: []}]
       requestBody: {$ref: '#/components/requestBodies/EmptyRequest'}
       responses:
-        '200': {$ref: '#/components/responses/CodeResponse'}
+        '200': {$ref: '#/components/responses/MfaSetupResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
-  /api/v1/mfa/challenge:
+  /api/v1/mfa/enrollment/confirm:
     post:
       tags: [MFA]
-      operationId: createMfaChallenge
-      summary: Create simulated MFA challenge
-      requestBody: {$ref: '#/components/requestBodies/EmptyRequest'}
+      operationId: confirmMfaEnrollment
+      summary: Confirm enrollment using a current authenticator code
+      security: [{bearerAuth: []}]
+      requestBody: {$ref: '#/components/requestBodies/MfaEnrollmentConfirmationRequest'}
       responses:
-        '200': {$ref: '#/components/responses/CodeResponse'}
+        '200': {$ref: '#/components/responses/OperationResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
   /api/v1/mfa/verify:
     post:
       tags: [MFA]
       operationId: verifyMfa
-      summary: Check the fixed lab-only demo code
+      summary: Complete a short-lived sign-in challenge with an authenticator code
       requestBody: {$ref: '#/components/requestBodies/MfaVerificationRequest'}
       responses:
         '200': {$ref: '#/components/responses/SessionResponse'}
@@ -207,16 +209,16 @@ paths:
     post:
       tags: [Account]
       operationId: startAccountRecovery
-      summary: Start simulated account recovery
+      summary: Start local password recovery with a generic response and simulated code delivery
       requestBody: {$ref: '#/components/requestBodies/EmailRequest'}
       responses:
-        '200': {$ref: '#/components/responses/CodeResponse'}
+        '200': {$ref: '#/components/responses/OperationResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
   /api/v1/account-recovery/complete:
     post:
       tags: [Account]
       operationId: completeAccountRecovery
-      summary: Complete simulated account recovery
+      summary: Complete local password recovery and revoke active sessions
       requestBody: {$ref: '#/components/requestBodies/RecoveryCompletionRequest'}
       responses:
         '200': {$ref: '#/components/responses/OperationResponse'}
@@ -313,7 +315,6 @@ components:
             properties:
               email: {type: string, format: email}
               password: {type: string, format: password, writeOnly: true}
-              requireMfa: {type: boolean}
     PasskeyVerificationRequest:
       required: true
       content:
@@ -367,6 +368,16 @@ components:
         application/json:
           schema:
             type: object
+            required: [challengeId, code]
+            properties:
+              challengeId: {type: string, writeOnly: true}
+              code: {type: string}
+    MfaEnrollmentConfirmationRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
             required: [code]
             properties:
               code: {type: string}
@@ -385,10 +396,11 @@ components:
         application/json:
           schema:
             type: object
-            required: [email, code]
+            required: [email, code, newPassword]
             properties:
               email: {type: string, format: email}
               code: {type: string}
+              newPassword: {type: string, format: password, writeOnly: true, minLength: 15, maxLength: 128}
     EmailVerificationRequest:
       required: false
       content:
@@ -442,6 +454,11 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/CodeResponse'}
+    MfaSetupResponse:
+      description: One-time TOTP setup data for the authenticated local account; never log or persist the secret in the client.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MfaSetupResponse'}
     NonceResponse:
       description: Real, short-lived one-use nonce for provider token validation; never log it.
       content:
@@ -479,6 +496,8 @@ components:
             userId: {type: [string, 'null']}
             sessionStatus: {type: string, enum: [anonymous, email_verification_required, mfa_pending, authenticated, expired, revoked]}
             requiresMfa: {type: boolean}
+            challengeId: {type: [string, 'null'], description: Short-lived MFA challenge identifier; present only while MFA is pending.}
+            mfaEnabled: {type: boolean, description: Whether the account has confirmed TOTP enrollment.}
             accessToken: {type: [string, 'null'], description: Opaque lab bearer credential; clients must not log or display the value.}
             refreshToken: {type: [string, 'null'], description: Opaque lab refresh credential; clients must not log or display the value.}
             expiresInSeconds: {type: [integer, 'null']}
@@ -491,6 +510,7 @@ components:
             userId: {type: [string, 'null']}
             sessionStatus: {type: [string, 'null'], enum: [anonymous, mfa_pending, authenticated, expired, revoked]}
             demoCode: {type: [string, 'null'], description: Development-only email verification code where applicable.}
+            mfaEnabled: {type: [boolean, 'null'], description: Present when the operation changes MFA enrollment state.}
     CodeResponse:
       allOf:
         - {$ref: '#/components/schemas/IdentityApiResult'}
@@ -498,7 +518,14 @@ components:
           properties:
             userId: {type: [string, 'null']}
             challengeId: {type: [string, 'null']}
-            demoCode: {type: [string, 'null'], description: Fixed test value only.}
+            demoCode: {type: [string, 'null'], description: Development-only simulated email or recovery code.}
+    MfaSetupResponse:
+      allOf:
+        - {$ref: '#/components/schemas/IdentityApiResult'}
+        - type: object
+          properties:
+            secret: {type: [string, 'null'], description: One-time TOTP setup secret. Store only in the authenticator and never log it.}
+            provisioningUri: {type: [string, 'null'], description: otpauth URI containing the TOTP secret; display only during enrollment.}
     NonceResponse:
       allOf:
         - {$ref: '#/components/schemas/IdentityApiResult'}
