@@ -68,14 +68,13 @@ Phases 2–8 established the learning surface, demo UI, local identity/session f
 - Backend tests cover recovery response consistency, password replacement, session revocation, recovery/email verification attempt limits, TOTP enrollment, challenge expiry, attempt limits, and replay rejection. Backend tests, Android unit tests, and the debug APK build pass.
 - Email change remains a stub until accounts, sessions, passkeys, and provider mappings use stable account IDs instead of email keys. No real email delivery, database, external service, or recovery-code system was added.
 
-## Phase 9 — Age assurance (simulated; provider selection pending)
+## Phase 9 — Age assurance simulation (complete)
 
-- The current flow is an explicit simulation: the user selects a demo scenario, and the API acknowledges it without verifying age, linking a provider account, or changing access.
-- Select and approve an age assurance provider/API before any real integration. Then document its consent flow, supported regions, returned signal semantics, data requirements, and retention before implementation.
-- Keep provider-specific verification at the trusted boundary required by that provider. Do not treat client-selected values as evidence, infer or fabricate age, or collect date of birth or identity documents unless the selected provider requires them.
-- No external provider has been selected, registered, or provisioned for this phase.
+- The user selects a demo scenario, and the API acknowledges it without verifying age, linking a provider account, or changing access.
+- Real provider integration is deferred. Select and approve an age assurance provider/API first, then document its consent flow, supported regions, returned signal semantics, data requirements, and retention before implementation.
+- No external provider has been selected, registered, or provisioned. Do not treat client-selected values as evidence or infer/fabricate age.
 
-## Phase 10 — Native iOS client
+## Phase 10 — Native iOS client (next)
 
 - Add a Swift/UIKit and Swift Concurrency client against the stable platform-neutral API.
 - Use iOS-native authentication and Keychain implementations; keep provider-specific behavior behind platform adapters.

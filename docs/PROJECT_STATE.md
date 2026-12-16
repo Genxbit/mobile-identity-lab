@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-**Phases 2–8 implementation is complete; Phase 9 remains simulated pending provider selection.** The Android Compose app and Ktor backend provide local email/session flows, Credential Manager passkeys, Google Sign-In, Facebook Login, external OIDC authorization-code flow with PKCE, account recovery, and server-enforced TOTP MFA. Google, Meta and OIDC applications still need operator-supplied configuration; they were not registered or provisioned for this project, and live provider login remains unverified. A live Credential Manager passkey ceremony also remains unverified because Digital Asset Links and an accepting credential provider are not configured. These constraints apply to both physical devices and emulators where relevant. Accounts, MFA secrets, sessions and credentials disappear on server restart. Email delivery/change remain simulated; age assurance is an explicit demo scenario with no age decision. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
+**Phases 2–9 are complete for their documented scope.** Phase 9 adds only a simulated age-assurance scenario; no provider is selected and no age decision is made. The Android Compose app and Ktor backend provide local email/session flows, Credential Manager passkeys, Google Sign-In, Facebook Login, external OIDC authorization-code flow with PKCE, account recovery, and server-enforced TOTP MFA. Google, Meta and OIDC applications still need operator-supplied configuration; they were not registered or provisioned for this project, and live provider login remains unverified. A live Credential Manager passkey ceremony also remains unverified because Digital Asset Links and an accepting credential provider are not configured. These constraints apply to both physical devices and emulators where relevant. Accounts, MFA secrets, sessions and credentials disappear on server restart. Email delivery/change remain simulated. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
 
 ## Phase 2 delivered
 
@@ -50,7 +50,7 @@ Google Sign-In obtains a provider ID token with Credential Manager; Facebook Log
 
 ## Next phase
 
-**Phase 9 — Age assurance.** The simulated scenario is clearly identified and makes no age decision. Select and approve a provider/API before planning a real integration; document its consent, data minimization, and response semantics first.
+**Phase 10 — Native iOS client.** Begin the Swift/UIKit and Swift Concurrency client against the existing platform-neutral Ktor API. Keep provider-specific age assurance integration deferred until a provider is selected.
 
 ## Related documents
 

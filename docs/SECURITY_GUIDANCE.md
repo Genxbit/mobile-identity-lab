@@ -17,7 +17,7 @@ date it was checked.
 
 ## Current project context
 
-Phases 2–8 are complete; Phase 9 age assurance remains simulated pending provider selection. Email/password, session endpoints, passkey verification, and configured provider token validation use local Ktor implementations with in-memory account/session/credential state. Email delivery and age assurance remain simulated. Do not describe a simulated control as effective security protection.
+Phases 2–9 are complete for their documented scope; age assurance remains simulated pending provider selection. Email/password, session endpoints, passkey verification, and configured provider token validation use local Ktor implementations with in-memory account/session/credential state. Email delivery and age assurance remain simulated. Do not describe a simulated control as effective security protection.
 
 ## Matrix conventions
 
