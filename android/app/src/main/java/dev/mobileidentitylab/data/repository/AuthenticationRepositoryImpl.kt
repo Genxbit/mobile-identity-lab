@@ -16,4 +16,6 @@ class AuthenticationRepositoryImpl @Inject constructor(private val apiProvider: 
     override suspend fun createGoogleNonce() = apiProvider.services().providers.createGoogleNonce().requireBody()
     override suspend fun signInWithGoogle(request: GoogleSignInRequest) = apiProvider.services().providers.signInWithGoogle(request).requireBody()
     override suspend fun signInWithFacebook(request: FacebookSignInRequest) = apiProvider.services().providers.signInWithFacebook(request).requireBody()
+    override suspend fun createOidcNonce() = apiProvider.services().providers.createOidcNonce().requireBody()
+    override suspend fun signInWithOidc(request: OidcSignInRequest) = apiProvider.services().providers.signInWithOidc(request).requireBody()
 }

@@ -3,9 +3,8 @@ package dev.mobileidentitylab.domain.usecase
 import dev.mobileidentitylab.data.remote.dto.GoogleSignInRequest
 import dev.mobileidentitylab.data.remote.dto.NonceResponse
 import dev.mobileidentitylab.data.remote.dto.SessionResponse
-import dev.mobileidentitylab.domain.auth.PlatformAuthenticator
-import dev.mobileidentitylab.domain.auth.PlatformAuthResult
-import dev.mobileidentitylab.domain.model.AuthenticationMethod
+import android.app.Activity
+import dev.mobileidentitylab.domain.auth.GoogleCredentialProvider
 import dev.mobileidentitylab.domain.repository.AuthenticationRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -14,7 +13,7 @@ import org.junit.Test
 import java.lang.reflect.Proxy
 
 class GoogleSignInUseCaseTest {
-    @Test fun `nonce and platform credential are passed to the named provider operation`() = runBlocking {
+    @Test fun `provider token is passed to the typed Google operation without an email claim`() = runBlocking {
         var received: GoogleSignInRequest? = null
         val repository = Proxy.newProxyInstance(
             AuthenticationRepository::class.java.classLoader,
@@ -29,17 +28,13 @@ class GoogleSignInUseCaseTest {
                 else -> error("Unexpected repository call: ${method.name}")
             }
         } as AuthenticationRepository
-        val authenticator = object : PlatformAuthenticator {
-            override suspend fun authenticate(method: AuthenticationMethod, email: String, challenge: String?) =
-                PlatformAuthResult(true, mapOf("demo" to true), "simulated")
+        val credentialProvider = object : GoogleCredentialProvider {
+            override suspend fun getIdToken(activity: Activity, nonce: String) = "provider-issued-token"
         }
 
-        val result = GoogleSignInUseCase(repository, authenticator)("learner@example.test", true, false)
+        val result = GoogleSignInUseCase(repository, credentialProvider)(Activity(), false)
 
         assertTrue(result.authenticated)
-        assertEquals("learner@example.test", received?.email)
-        assertEquals("demo-nonce", received?.nonce)
-        assertEquals(mapOf("demo" to true), received?.credential)
-        assertTrue(received?.validateNonce == true)
+        assertEquals("provider-issued-token", received?.idToken)
     }
 }

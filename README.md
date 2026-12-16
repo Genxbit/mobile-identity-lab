@@ -1,11 +1,11 @@
 # Mobile Identity Lab
 
-A hands-on native mobile identity and CIAM learning lab. The Android Compose app uses a small Ktor-managed email identity flow for registration, email verification, login, sessions, refresh/rotation, logout and a protected profile, plus a real Credential Manager and server-verified passkey flow when configured. Accounts, sessions and passkey credentials exist only in server memory and reset on restart. Other identity methods remain deterministic simulations. Use only disposable test accounts; this is a learning service, not a production identity system.
+A hands-on native mobile identity and CIAM learning lab. The Android Compose app uses a small Ktor-managed email identity flow, Credential Manager passkeys, Google Sign-In, Facebook Login, and an external OIDC authorization-code flow with PKCE. The Ktor API validates provider credentials before creating local lab sessions. Accounts, sessions and passkey credentials exist only in server memory and reset on restart. Later account-protection flows remain deterministic simulations. Use only disposable test accounts; this is a learning service, not a production identity system.
 
 ## Repository
 
 - `android/app/` — Kotlin, Compose, Hilt, Coroutines/StateFlow, Retrofit/OkHttp, Timber, and a responsibility-based identity repository/use-case path.
-- `server/` — Kotlin/Ktor API with in-memory email accounts/session state and explicit stubs for later identity phases.
+- `server/` — Kotlin/Ktor API with in-memory identity/session state, WebAuthn verification, and configured provider-token verification.
 - `docs/` — architecture, roadmap, implementation matrix and OpenAPI 3.1 contract.
 - `ios/` — reserved for the future Swift/UIKit implementation.
 
@@ -38,6 +38,35 @@ curl http://localhost:8080/health
 ```
 
 Expected response: `{"status":"ok"}`. `APP_ENV=development` exposes the local verification code. Add `LAB_CONTROLS_ENABLED=true` only when you need the lab reset/expire/revoke tools; those controls can delete accounts or sessions and are reachable to devices on the trusted LAN. Use disposable test data and disable them when finished. Never enable them on a deployed service or an untrusted network.
+
+## Optional provider setup
+
+Google, Facebook and OIDC need provider applications configured by you. No provider apps or external accounts are registered by this project. Leave these settings empty to keep the corresponding sign-in buttons unavailable. Values are local configuration; never commit them. The Google client ID, Facebook app ID/client token and OIDC client ID are public client identifiers. **Never put the Facebook app secret in Android or source control.**
+
+Add client values to `$HOME/.gradle/gradle.properties` (outside the repository):
+
+```properties
+googleServerClientId=YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com
+facebookAppId=YOUR_FACEBOOK_APP_ID
+facebookClientToken=YOUR_FACEBOOK_CLIENT_TOKEN
+oidcIssuer=https://YOUR_AUTHORIZATION_SERVER
+oidcClientId=YOUR_NATIVE_APP_CLIENT_ID
+oidcRedirectUri=dev.mobileidentitylab:/oauth2redirect
+```
+
+Set matching verifier configuration in the local server process:
+
+```sh
+export GOOGLE_OIDC_CLIENT_ID='YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com'
+export FACEBOOK_APP_ID='YOUR_FACEBOOK_APP_ID'
+export FACEBOOK_APP_SECRET='YOUR_FACEBOOK_APP_SECRET'
+export FACEBOOK_GRAPH_API_VERSION='vYOUR_SUPPORTED_VERSION'
+export OIDC_ISSUER='https://YOUR_AUTHORIZATION_SERVER'
+export OIDC_CLIENT_ID='YOUR_NATIVE_APP_CLIENT_ID'
+APP_ENV=development ./gradlew :server:run
+```
+
+Register the Android package/signing certificate with Google and Meta as their consoles require. The external OIDC client must be a public native client, allow Authorization Code with PKCE, and register exactly `dev.mobileidentitylab:/oauth2redirect` (or the value configured in Gradle). Use an external browser; the app does not collect the authorization server password. Google/Facebook tokens and OIDC ID tokens are sent only to the backend for verification, never written to logs. Existing local accounts are not automatically linked by email. Facebook Login requests only `public_profile`; the lab does not request or expose an email address for that provider.
 
 ## Local HTTPS with Caddy
 
@@ -86,7 +115,7 @@ See the [Android passkey setup guide](https://developer.android.com/identity/pas
 
 Lab reset, forced expiry, revocation, and capability routes are disabled by default. To use them, stop the server and restart it with `APP_ENV=development LAB_CONTROLS_ENABLED=true ./gradlew :server:run`. Keep this enabled only on a trusted private network with disposable accounts; any device that can reach the Mac's port 8443 can use these development controls.
 
-Passkey creation and sign-in use Credential Manager and server-side WebAuthn verification when the Digital Asset Links and server origin are configured. Google/Facebook actions remain simulated; the provider never validates a real account. OIDC reports that an external authorization server is not configured.
+Passkey creation and sign-in use Credential Manager and server-side WebAuthn verification when the Digital Asset Links and server origin are configured. Google/Facebook sign-in uses provider SDKs and server-side token verification when configured. OIDC uses AppAuth in the system browser and the server validates the returned ID token. These provider flows require the optional setup above; no simulated fallback is used. MFA, recovery, email changes, and Age Signals remain simulated.
 
 Enroll MFA, create a challenge, and verify with the displayed demo code `123456`. Try recovery, email verification/change, and the Age Signals account stub. Select **Expire session** or **Revoke session**, then observe protected-profile and refresh behavior. **Reset lab** clears the in-memory server account/session state. The server process must remain running during these exercises.
 
@@ -112,9 +141,9 @@ On a connected Pixel, run the Android Keystore/DataStore instrumentation checks:
 
 - Email/password uses Argon2id password hashes and opaque in-memory sessions, but has no durable database, rate limiting, production email delivery, or deployment hardening. The verification code is returned only while `APP_ENV=development` is set.
 - Passkey registration and assertion verification use Yubico's WebAuthn server library and Android Credential Manager. Credential records, account state and ceremonies are in memory and disappear when Ktor restarts. This is a local learning service without durable storage, rate limiting, production deployment hardening or attestation trust evaluation. Passkey testing requires a public Digital Asset Links association and a compatible configured credential provider.
-- Google and Facebook results are simulated and provider tokens are not validated.
-- OAuth/OIDC with PKCE must use a real external authorization server and a native OIDC client in a later phase. This backend is not an authorization server.
+- Google and Facebook require developer-owned provider app configuration; the server validates returned credentials. The backend is not a custom OAuth/OIDC authorization server.
+- OIDC uses the external issuer's browser-based authorization-code flow with PKCE. The issuer/client/redirect URI must be provisioned by the lab operator.
 - Android offers in-memory, unencrypted DataStore, and Keystore-encrypted DataStore modes. These are training implementations; persisted bearer tokens are still sensitive and must be kept private.
-- Android API calls require HTTPS. Cleartext traffic is disabled; the debug app accepts user-installed CAs for the local Caddy API setup. Provider, recovery, MFA, email-change, and age-assurance flows remain simulated.
+- Android API calls require HTTPS. Cleartext traffic is disabled; the debug app accepts user-installed CAs for the local Caddy API setup. Recovery, MFA, email-change, and age-assurance flows remain simulated.
 
 See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), and [API contract](docs/api/openapi.yaml). Follow [AGENTS.md](AGENTS.md) when extending the lab.

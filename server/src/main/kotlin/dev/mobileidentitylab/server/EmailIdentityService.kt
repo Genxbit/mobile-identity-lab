@@ -37,6 +37,7 @@ interface EmailIdentityService {
     fun reset(): OperationResult
     fun verifiedAccount(accessToken: String?): VerifiedAccount?
     fun createSessionForVerifiedAccount(email: String): SessionResult
+    fun createFederatedSession(provider: String, subject: String, email: String?, emailVerified: Boolean): SessionResult
 }
 
 data class VerifiedAccount(val email: String, val userHandle: ByteArray)
@@ -51,6 +52,10 @@ class InMemoryEmailIdentityService(
         val verified: Boolean,
         val verificationCode: String?,
         val verificationExpiresAt: Instant?,
+        val profileEmail: String? = null,
+        val federated: Boolean = false,
+        val displayId: String? = null,
+        val displayName: String? = null,
     )
     private data class Session(
         val email: String,
@@ -65,6 +70,7 @@ class InMemoryEmailIdentityService(
     private val dummyPasswordHash = hashPassword("dummy password for unknown accounts")
     private val accounts = ConcurrentHashMap<String, Account>()
     private val sessions = ConcurrentHashMap<String, Session>()
+    private val federatedAccounts = ConcurrentHashMap<String, String>()
 
     override fun register(request: CredentialRequest): SessionResult {
         if (request.requireMfa) throw IdentityOperationRequestException("MFA is outside the current email identity phase")
@@ -80,6 +86,9 @@ class InMemoryEmailIdentityService(
             verified = false,
             verificationCode = code,
             verificationExpiresAt = Instant.now().plusSeconds(VERIFICATION_TTL_SECONDS),
+            profileEmail = email,
+            displayId = email,
+            displayName = "Lab Test User",
         )
         if (accounts.putIfAbsent(email, account) != null) {
             throw IdentityOperationRequestException("An account already exists for this email", HttpStatusCode.Conflict.value)
@@ -108,12 +117,13 @@ class InMemoryEmailIdentityService(
 
     override fun session(accessToken: String?): SessionResult {
         val session = findSession(accessToken) ?: return SessionResult(message = "No active session")
-        val verified = accounts[session.email]?.verified == true
+        val account = accounts[session.email]
+        val authenticated = account.isAuthenticated()
         return SessionResult(
-            message = if (verified) "Session is active" else "Email verification is required",
-            authenticated = verified,
-            userId = session.email,
-            sessionStatus = if (verified) "authenticated" else "email_verification_required",
+            message = if (authenticated) "Session is active" else "Email verification is required",
+            authenticated = authenticated,
+            userId = account?.displayId ?: session.email,
+            sessionStatus = if (authenticated) "authenticated" else "email_verification_required",
             expiresInSeconds = secondsLeft(session),
         )
     }
@@ -134,9 +144,9 @@ class InMemoryEmailIdentityService(
         sessions[session.accessHash] = session
         return SessionResult(
             message = if (request.rotateRefreshToken) "Access token refreshed and refresh token rotated" else "Access token refreshed",
-            authenticated = accounts[session.email]?.verified == true,
-            userId = session.email,
-            sessionStatus = if (accounts[session.email]?.verified == true) "authenticated" else "email_verification_required",
+            authenticated = accounts[session.email].isAuthenticated(),
+            userId = accounts[session.email]?.displayId ?: session.email,
+            sessionStatus = if (accounts[session.email].isAuthenticated()) "authenticated" else "email_verification_required",
             accessToken = accessToken,
             refreshToken = refreshToken ?: refreshCredential,
             expiresInSeconds = secondsLeft(session),
@@ -180,8 +190,13 @@ class InMemoryEmailIdentityService(
 
     override fun profile(accessToken: String?): ProfileResult {
         val session = findSession(accessToken) ?: throw IdentityOperationRequestException("Sign in to access the protected profile", HttpStatusCode.Unauthorized.value)
-        if (accounts[session.email]?.verified != true) throw IdentityOperationRequestException("Verify your email to access the profile", HttpStatusCode.Forbidden.value)
-        return ProfileResult(message = "Protected profile returned", profile = mapOf("email" to session.email, "displayName" to "Lab Test User"))
+        val account = accounts[session.email]
+        if (account?.isAuthenticated() != true) throw IdentityOperationRequestException("Verify your email to access the profile", HttpStatusCode.Forbidden.value)
+        val profile = buildMap {
+            account.profileEmail?.let { put("email", it) }
+            put("displayName", account.displayName ?: "Lab Test User")
+        }
+        return ProfileResult(message = "Protected profile returned", profile = profile)
     }
 
     override fun verifiedAccount(accessToken: String?): VerifiedAccount? {
@@ -198,9 +213,49 @@ class InMemoryEmailIdentityService(
     }
 
     @Synchronized
+    override fun createFederatedSession(provider: String, subject: String, email: String?, emailVerified: Boolean): SessionResult {
+        if (provider !in setOf("google", "facebook", "oidc") || subject.isBlank() ||
+            (provider != "facebook" && !emailVerified)
+        ) {
+            throw IdentityOperationRequestException("Provider identity could not be verified", HttpStatusCode.Unauthorized.value)
+        }
+        val identityKey = "$provider:$subject"
+        val normalized = federatedAccounts[identityKey]
+        if (normalized != null) {
+            val account = accounts[normalized]
+                ?: throw IdentityOperationRequestException("Provider account is unavailable", HttpStatusCode.Unauthorized.value)
+            return createSession(normalized, account, "Signed in with $provider")
+        }
+
+        // The Facebook adapter authenticates only the provider subject; no email is requested.
+        val profileEmail = if (provider == "facebook") null else normalizeEmail(email)
+        val newEmail = profileEmail ?: internalFederatedKey(identityKey)
+        if (profileEmail != null && accounts.containsKey(newEmail)) {
+            throw IdentityOperationRequestException("An account already uses this email; automatic account linking is disabled", HttpStatusCode.Conflict.value)
+        }
+        val account = Account(
+            passwordHash = "",
+            userHandle = ByteArray(32).also(random::nextBytes),
+            verified = profileEmail != null,
+            verificationCode = null,
+            verificationExpiresAt = null,
+            profileEmail = profileEmail,
+            federated = true,
+            displayId = profileEmail ?: "Facebook account",
+            displayName = "${provider.replaceFirstChar { it.uppercase() }} account",
+        )
+        if (accounts.putIfAbsent(newEmail, account) != null) {
+            throw IdentityOperationRequestException("An account already uses this email", HttpStatusCode.Conflict.value)
+        }
+        federatedAccounts[identityKey] = newEmail
+        return createSession(newEmail, account, "Signed in with $provider")
+    }
+
+    @Synchronized
     override fun reset(): OperationResult {
         accounts.clear()
         sessions.clear()
+        federatedAccounts.clear()
         return OperationResult(message = "In-memory email accounts and sessions reset")
     }
 
@@ -212,9 +267,9 @@ class InMemoryEmailIdentityService(
         sessions[session.accessHash] = session
         return SessionResult(
             message = message,
-            authenticated = account.verified,
-            userId = email,
-            sessionStatus = if (account.verified) "authenticated" else "email_verification_required",
+            authenticated = account.isAuthenticated(),
+            userId = account.displayId ?: email,
+            sessionStatus = if (account.isAuthenticated()) "authenticated" else "email_verification_required",
             accessToken = access,
             refreshToken = refresh,
             expiresInSeconds = 900,
@@ -240,6 +295,14 @@ class InMemoryEmailIdentityService(
     }
     private fun newSecret(): String = ByteArray(32).also(random::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
     private fun hashToken(token: String): String = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(token.toByteArray()))
+
+    private fun internalFederatedKey(identityKey: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(identityKey.toByteArray())
+        val opaqueId = Base64.getUrlEncoder().withoutPadding().encodeToString(digest).take(32).lowercase()
+        return "federated-$opaqueId@identity.invalid"
+    }
+
+    private fun Account?.isAuthenticated() = this?.let { it.verified || it.federated } == true
     private fun normalizeEmail(value: String?): String {
         val email = value?.trim()?.lowercase().orEmpty()
         if (email.length > 254 || !email.matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))) {

@@ -13,11 +13,12 @@ fun Application.module(
     service: IdentityOperationService = StubIdentityOperationService(),
     emailIdentityService: EmailIdentityService = InMemoryEmailIdentityService(),
     passkeyService: PasskeyService = InMemoryPasskeyService(emailIdentityService),
+    federatedIdentityService: FederatedIdentityService = ConfiguredFederatedIdentityService(emailIdentityService),
     labControlsEnabled: Boolean = System.getenv("APP_ENV") == "development" && System.getenv("LAB_CONTROLS_ENABLED") == "true",
 ) {
     install(ContentNegotiation) { gson() }
     routing {
         get("/health") { call.respondText("""{"status":"ok"}""", ContentType.Application.Json) }
-        identityRoutes(service, emailIdentityService, passkeyService, labControlsEnabled)
+        identityRoutes(service, emailIdentityService, passkeyService, federatedIdentityService, labControlsEnabled)
     }
 }

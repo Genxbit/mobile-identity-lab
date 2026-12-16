@@ -24,6 +24,8 @@ interface ProviderAuthApi {
     @POST("api/v1/providers/google/nonce") suspend fun createGoogleNonce(): Response<NonceResponse>
     @POST("api/v1/providers/google/sign-in") suspend fun signInWithGoogle(@Body request: GoogleSignInRequest): Response<SessionResponse>
     @POST("api/v1/providers/facebook/sign-in") suspend fun signInWithFacebook(@Body request: FacebookSignInRequest): Response<SessionResponse>
+    @POST("api/v1/providers/oidc/nonce") suspend fun createOidcNonce(): Response<NonceResponse>
+    @POST("api/v1/providers/oidc/sign-in") suspend fun signInWithOidc(@Body request: OidcSignInRequest): Response<SessionResponse>
 }
 
 interface SessionApi {

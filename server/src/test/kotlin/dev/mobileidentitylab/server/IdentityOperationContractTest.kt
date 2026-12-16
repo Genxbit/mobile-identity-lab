@@ -107,14 +107,30 @@ class IdentityOperationContractTest {
     }
 
     @Test
-    fun `other identity methods remain simulated and lab controls remain gated`() = testApplication {
+    fun `provider nonce is one use setup and missing provider configuration fails closed`() = testApplication {
         application { module(labControlsEnabled = false) }
-        val google = client.post("/api/v1/providers/google/nonce") {
+        val nonce = client.post("/api/v1/providers/google/nonce") {
             contentType(ContentType.Application.Json)
             setBody("{}")
         }
-        assertEquals(200, google.status.value)
-        assertTrue(google.bodyAsText().contains("\"simulated\":true"))
+        assertEquals(200, nonce.status.value)
+        assertTrue(nonce.bodyAsText().contains("\"simulated\":false"))
+        val googleSignIn = client.post("/api/v1/providers/google/sign-in") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"idToken":"not-a-token"}""")
+        }
+        assertEquals(HttpStatusCode.ServiceUnavailable.value, googleSignIn.status.value)
+        assertTrue(googleSignIn.bodyAsText().contains("\"simulated\":false"))
+        val oidcNonce = client.post("/api/v1/providers/oidc/nonce")
+        assertEquals(HttpStatusCode.OK.value, oidcNonce.status.value)
+        assertEquals(HttpStatusCode.ServiceUnavailable.value, client.post("/api/v1/providers/oidc/sign-in") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"idToken":"not-a-token"}""")
+        }.status.value)
+        assertEquals(HttpStatusCode.ServiceUnavailable.value, client.post("/api/v1/providers/facebook/sign-in") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"accessToken":"not-a-token"}""")
+        }.status.value)
         assertEquals(404, client.post("/api/v1/lab/reset").status.value)
     }
 

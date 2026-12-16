@@ -13,6 +13,7 @@ fun Route.identityRoutes(
     simulatedService: IdentityOperationService,
     emailIdentityService: EmailIdentityService,
     passkeyService: PasskeyService,
+    federatedIdentityService: FederatedIdentityService,
     labControlsEnabled: Boolean,
 ) {
     post("/api/v1/auth/register") {
@@ -52,6 +53,22 @@ fun Route.identityRoutes(
         respondIdentity { call.respond(passkeyService.verifyAuthentication(call.receive())) }
     }
 
+    post("/api/v1/providers/google/nonce") {
+        respondIdentity { call.respond(federatedIdentityService.createGoogleNonce()) }
+    }
+    post("/api/v1/providers/google/sign-in") {
+        respondIdentity { call.respond(federatedIdentityService.signInWithGoogle(call.receive())) }
+    }
+    post("/api/v1/providers/facebook/sign-in") {
+        respondIdentity { call.respond(federatedIdentityService.signInWithFacebook(call.receive())) }
+    }
+    post("/api/v1/providers/oidc/nonce") {
+        respondIdentity { call.respond(federatedIdentityService.createOidcNonce()) }
+    }
+    post("/api/v1/providers/oidc/sign-in") {
+        respondIdentity { call.respond(federatedIdentityService.signInWithOidc(call.receive())) }
+    }
+
     post("/api/v1/lab/session/expire") {
         respondLabControl(labControlsEnabled) { call.respond(emailIdentityService.expire(call.bearerToken())) }
     }
@@ -62,6 +79,7 @@ fun Route.identityRoutes(
         respondLabControl(labControlsEnabled) {
             simulatedService.reset()
             passkeyService.reset()
+            federatedIdentityService.reset()
             call.respond(emailIdentityService.reset())
         }
     }

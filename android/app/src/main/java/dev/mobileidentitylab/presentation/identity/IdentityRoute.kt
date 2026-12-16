@@ -1,13 +1,19 @@
 package dev.mobileidentitylab.presentation.identity
 
 import android.app.Activity
+import android.app.Activity.RESULT_OK
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mobileidentitylab.R
+import dev.mobileidentitylab.data.auth.OidcAuthorizationActivity
 import dev.mobileidentitylab.domain.model.AuthenticationMethod
 import dev.mobileidentitylab.domain.model.RefreshStrategy
 import dev.mobileidentitylab.domain.model.TokenStorageMode
@@ -16,7 +22,19 @@ import dev.mobileidentitylab.domain.model.TokenStorageMode
 @Composable
 fun IdentityRoute(viewModel: IdentityViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val activity = LocalContext.current as Activity
+    val context = LocalContext.current
+    val activity = context as Activity
+    val oidcLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val idToken = result.data?.getStringExtra(OidcAuthorizationActivity.EXTRA_ID_TOKEN)
+        if (result.resultCode == RESULT_OK && !idToken.isNullOrBlank()) viewModel.completeOidcAuthorization(idToken)
+        else if (result.data?.getBooleanExtra(OidcAuthorizationActivity.EXTRA_ERROR, false) == true) viewModel.oidcAuthorizationFailed()
+    }
+    LaunchedEffect(state.oidcNonce) {
+        state.oidcNonce?.let { nonce ->
+            viewModel.consumeOidcNonce()
+            oidcLauncher.launch(Intent(context, OidcAuthorizationActivity::class.java).putExtra(OidcAuthorizationActivity.EXTRA_NONCE, nonce))
+        }
+    }
     IdentityScreen(
         state = state,
         prepareVerification = viewModel::prepareDemoVerification,
@@ -31,7 +49,6 @@ fun IdentityRoute(viewModel: IdentityViewModel, modifier: Modifier = Modifier) {
             selectStorage = viewModel::selectStorage,
             selectRefreshStrategy = viewModel::selectRefreshStrategy,
             setRotateRefreshToken = viewModel::setRotateRefreshToken,
-            setValidateNonce = viewModel::setValidateNonce,
             setRequireMfa = viewModel::setRequireMfa,
             refreshSession = viewModel::refreshSession,
             loadProtectedProfile = viewModel::loadProtectedProfile,
@@ -63,7 +80,6 @@ data class IdentityScreenCallbacks(
     val selectStorage: (TokenStorageMode) -> Unit = {},
     val selectRefreshStrategy: (RefreshStrategy) -> Unit = {},
     val setRotateRefreshToken: (Boolean) -> Unit = {},
-    val setValidateNonce: (Boolean) -> Unit = {},
     val setRequireMfa: (Boolean) -> Unit = {},
     val refreshSession: () -> Unit = {},
     val loadProtectedProfile: () -> Unit = {},

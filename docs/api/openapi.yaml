@@ -109,7 +109,7 @@ paths:
     post:
       tags: [Providers]
       operationId: createGoogleNonce
-      summary: Generate a one-use demo nonce
+      summary: Generate a one-use nonce for Google ID token verification
       responses:
         '200': {$ref: '#/components/responses/NonceResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
@@ -117,7 +117,7 @@ paths:
     post:
       tags: [Providers]
       operationId: googleSignIn
-      summary: Simulate Google Sign-In; does not validate provider tokens
+      summary: Validate a Google ID token and create a local lab session
       requestBody: {$ref: '#/components/requestBodies/GoogleSignInRequest'}
       responses:
         '200': {$ref: '#/components/responses/SessionResponse'}
@@ -126,8 +126,25 @@ paths:
     post:
       tags: [Providers]
       operationId: facebookSignIn
-      summary: Simulate Facebook Login; does not validate provider tokens
+      summary: Validate a Facebook access token with Meta and create a local lab session
       requestBody: {$ref: '#/components/requestBodies/FacebookSignInRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/SessionResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/providers/oidc/nonce:
+    post:
+      tags: [Providers]
+      operationId: createOidcNonce
+      summary: Generate a one-use nonce for an external OIDC ID token
+      responses:
+        '200': {$ref: '#/components/responses/NonceResponse'}
+        default: {$ref: '#/components/responses/IdentityApiResult'}
+  /api/v1/providers/oidc/sign-in:
+    post:
+      tags: [Providers]
+      operationId: oidcSignIn
+      summary: Validate an external OIDC ID token and create a local lab session
+      requestBody: {$ref: '#/components/requestBodies/OidcSignInRequest'}
       responses:
         '200': {$ref: '#/components/responses/SessionResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
@@ -308,29 +325,32 @@ components:
               ceremonyId: {type: string}
               credentialJson: {type: string, description: Credential Manager WebAuthn response JSON, verified by the server library.}
     GoogleSignInRequest:
-      required: false
+      required: true
       content:
         application/json:
           schema:
             type: object
-            required: [email, credential]
+            required: [idToken]
             properties:
-              email: {type: string, format: email}
-              nonce: {type: [string, 'null']}
-              credential: {type: object, additionalProperties: true, description: Simulated platform response; never verified cryptographically.}
-              validateNonce: {type: boolean}
-              requireMfa: {type: boolean}
+              idToken: {type: string, writeOnly: true, description: Provider token; always verified server side against configured issuer, audience, expiry and nonce. Never log or persist the raw token.}
     FacebookSignInRequest:
-      required: false
+      required: true
       content:
         application/json:
           schema:
             type: object
-            required: [email, credential]
+            required: [accessToken]
             properties:
-              email: {type: string, format: email}
-              credential: {type: object, additionalProperties: true, description: Simulated platform response; never verified cryptographically.}
-              requireMfa: {type: boolean}
+              accessToken: {type: string, writeOnly: true, description: Provider token verified with Meta's token debug endpoint; never log or persist the raw token.}
+    OidcSignInRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [idToken]
+            properties:
+              idToken: {type: string, writeOnly: true, description: ID token from an external OIDC authorization server; issuer, audience, expiry and nonce are validated.}
     RefreshSessionRequest:
       required: false
       content:
@@ -423,7 +443,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/CodeResponse'}
     NonceResponse:
-      description: Simulated endpoint result; fields are demonstration data only.
+      description: Real, short-lived one-use nonce for provider token validation; never log it.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/NonceResponse'}

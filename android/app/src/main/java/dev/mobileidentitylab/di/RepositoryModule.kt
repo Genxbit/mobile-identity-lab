@@ -14,12 +14,12 @@ import dev.mobileidentitylab.domain.repository.AuthenticationRepository
 import dev.mobileidentitylab.domain.repository.DeveloperToolsRepository
 import dev.mobileidentitylab.domain.repository.ProfileRepository
 import dev.mobileidentitylab.domain.repository.SessionRepository
-import dev.mobileidentitylab.domain.auth.PlatformAuthenticator
-import dev.mobileidentitylab.domain.auth.StubPlatformAuthenticator
+import dev.mobileidentitylab.domain.auth.GoogleCredentialProvider
+import dev.mobileidentitylab.data.auth.CredentialManagerGoogleCredentialProvider
+import dev.mobileidentitylab.domain.auth.FacebookCredentialProvider
+import dev.mobileidentitylab.data.auth.MetaFacebookCredentialProvider
 import dev.mobileidentitylab.domain.auth.PasskeyAuthenticator
 import dev.mobileidentitylab.data.auth.CredentialManagerPasskeyAuthenticator
-import dev.mobileidentitylab.domain.auth.OidcPkceClient
-import dev.mobileidentitylab.domain.auth.StubOidcPkceClient
 import dev.mobileidentitylab.data.session.AndroidTokenStorage
 import dev.mobileidentitylab.domain.session.InMemorySessionManager
 import dev.mobileidentitylab.domain.session.TokenStorage
@@ -34,9 +34,9 @@ abstract class RepositoryModule {
     @Binds abstract fun bindProfileRepository(implementation: ProfileRepositoryImpl): ProfileRepository
     @Binds abstract fun bindDeveloperToolsRepository(implementation: DeveloperToolsRepositoryImpl): DeveloperToolsRepository
 
-    @Binds abstract fun bindPlatformAuthenticator(implementation: StubPlatformAuthenticator): PlatformAuthenticator
+    @Binds abstract fun bindGoogleCredentialProvider(implementation: CredentialManagerGoogleCredentialProvider): GoogleCredentialProvider
+    @Binds abstract fun bindFacebookCredentialProvider(implementation: MetaFacebookCredentialProvider): FacebookCredentialProvider
     @Binds abstract fun bindPasskeyAuthenticator(implementation: CredentialManagerPasskeyAuthenticator): PasskeyAuthenticator
-    @Binds abstract fun bindOidcPkceClient(implementation: StubOidcPkceClient): OidcPkceClient
     @Binds abstract fun bindTokenStorage(implementation: AndroidTokenStorage): TokenStorage
     @Binds abstract fun bindSessionManager(implementation: InMemorySessionManager): SessionManager
 }

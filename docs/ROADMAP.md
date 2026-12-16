@@ -48,11 +48,13 @@ Phases 2–6 established the learning surface, demo UI, local email/session foun
 - The RP domain is only for the app association; the Ktor API can remain local. Use the Mac's LAN URL through Caddy on a Pixel and `https://10.0.2.2:8443` from an emulator.
 - Backend contract/security tests and Android repository/use-case tests pass; the debug build passes and the app launched on the API 37 Pixel. A real Credential Manager passkey registration/sign-in was not completed because no public association and accepting provider were configured. Google documents a Google Play publication requirement for Google Password Manager app/site credential sharing; other providers may have different requirements. This provider-specific device validation remains an explicit follow-up, not a blocker for completing the implementation phase.
 
-## Phase 7 — Federated sign-in and external OIDC/PKCE
+## Phase 7 — Federated sign-in and external OIDC/PKCE (implemented; provider setup pending)
 
-- Implement Google and Facebook with their current platform SDKs and server-side token validation.
-- Configure an external OAuth/OIDC authorization server; use an established native OIDC client, browser-based authorization, PKCE, state and nonce validation.
-- Keep the lab Ktor API as a relying-party/resource API; never add a custom authorization server.
+- Google uses Credential Manager to obtain an ID token; Facebook uses Meta's Android Login SDK. The UI hides provider actions until local Android client values are present.
+- Ktor validates Google/OIDC signatures and claims with Nimbus and checks Facebook access tokens with Meta. Provider subject IDs map to in-memory accounts only when email is verified; no email-based auto-linking is allowed.
+- OIDC uses AppAuth discovery and the system browser with authorization code, generated PKCE/state, nonce, and token exchange. The Ktor API validates the ID token and issues the lab session; it is not an authorization server.
+- API contracts are typed; provider tokens are never logged. Missing configuration fails closed, and no provider falls back to a stub.
+- Automated server and Android contract/use-case tests plus the debug build pass. Live provider testing remains pending until the operator configures provider applications and the external OIDC issuer/redirect URI; no external resources were provisioned for this phase.
 
 ## Phase 8 — Account protection and lifecycle
 

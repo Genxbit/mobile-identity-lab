@@ -1,19 +1,20 @@
 package dev.mobileidentitylab.domain.usecase
 
+import android.app.Activity
 import dev.mobileidentitylab.data.remote.dto.GoogleSignInRequest
 import dev.mobileidentitylab.data.remote.dto.SessionResponse
-import dev.mobileidentitylab.domain.auth.PlatformAuthenticator
-import dev.mobileidentitylab.domain.model.AuthenticationMethod
+import dev.mobileidentitylab.domain.auth.GoogleCredentialProvider
 import dev.mobileidentitylab.domain.repository.AuthenticationRepository
 import javax.inject.Inject
 
 class GoogleSignInUseCase @Inject constructor(
     private val repository: AuthenticationRepository,
-    private val authenticator: PlatformAuthenticator,
+    private val credentialProvider: GoogleCredentialProvider,
 ) {
-    suspend operator fun invoke(email: String, validateNonce: Boolean, requireMfa: Boolean): SessionResponse {
-        val nonce = repository.createGoogleNonce().nonce
-        val credential = authenticator.authenticate(AuthenticationMethod.GOOGLE, email, nonce)
-        return repository.signInWithGoogle(GoogleSignInRequest(email, nonce, credential.assertion, validateNonce, requireMfa))
+    suspend operator fun invoke(activity: Activity, requireMfa: Boolean): SessionResponse {
+        check(!requireMfa) { "MFA requirements for federated sign-in are implemented in a later phase" }
+        val nonce = checkNotNull(repository.createGoogleNonce().nonce) { "The backend did not issue a Google nonce" }
+        val idToken = credentialProvider.getIdToken(activity, nonce)
+        return repository.signInWithGoogle(GoogleSignInRequest(idToken))
     }
 }

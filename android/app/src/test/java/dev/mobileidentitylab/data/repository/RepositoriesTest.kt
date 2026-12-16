@@ -5,6 +5,9 @@ import dev.mobileidentitylab.data.remote.BackendAuthorizationInterceptor
 import dev.mobileidentitylab.data.remote.RetrofitIdentityApiServiceFactory
 import dev.mobileidentitylab.data.remote.dto.CredentialsRequest
 import dev.mobileidentitylab.data.remote.dto.PasskeyVerificationRequest
+import dev.mobileidentitylab.data.remote.dto.GoogleSignInRequest
+import dev.mobileidentitylab.data.remote.dto.FacebookSignInRequest
+import dev.mobileidentitylab.data.remote.dto.OidcSignInRequest
 import dev.mobileidentitylab.domain.model.BackendConnectionStatus
 import dev.mobileidentitylab.domain.session.TokenStorage
 import dev.mobileidentitylab.domain.session.StoredTokens
@@ -88,6 +91,33 @@ class RepositoriesTest {
         val requestBody = request.body.readUtf8()
         assertTrue(requestBody.contains("\"ceremonyId\":\"ceremony-1\""))
         assertTrue(requestBody.contains("\"credentialJson\":\"{\\\"id\\\":\\\"credential\\\"}\""))
+    }
+
+    @Test fun `federated provider endpoints send only the provider token in typed requests`() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"simulated":false,"message":"Nonce","nonce":"one-time-nonce"}"""))
+        assertEquals("one-time-nonce", authenticationRepository.createGoogleNonce().nonce)
+        assertEquals("/api/v1/providers/google/nonce", server.takeRequest().path)
+
+        server.enqueue(MockResponse().setBody("""{"simulated":false,"authenticated":true,"message":"Google session"}"""))
+        authenticationRepository.signInWithGoogle(GoogleSignInRequest("provider-id-token"))
+        val googleRequest = server.takeRequest()
+        assertEquals("/api/v1/providers/google/sign-in", googleRequest.path)
+        assertTrue(googleRequest.body.readUtf8().contains("\"idToken\":\"provider-id-token\""))
+
+        server.enqueue(MockResponse().setBody("""{"simulated":false,"authenticated":true,"message":"Facebook session"}"""))
+        authenticationRepository.signInWithFacebook(FacebookSignInRequest("provider-access-token"))
+        val facebookRequest = server.takeRequest()
+        assertEquals("/api/v1/providers/facebook/sign-in", facebookRequest.path)
+        assertTrue(facebookRequest.body.readUtf8().contains("\"accessToken\":\"provider-access-token\""))
+
+        server.enqueue(MockResponse().setBody("""{"simulated":false,"message":"Nonce","nonce":"oidc-nonce"}"""))
+        assertEquals("oidc-nonce", authenticationRepository.createOidcNonce().nonce)
+        assertEquals("/api/v1/providers/oidc/nonce", server.takeRequest().path)
+        server.enqueue(MockResponse().setBody("""{"simulated":false,"authenticated":true,"message":"OIDC session"}"""))
+        authenticationRepository.signInWithOidc(OidcSignInRequest("oidc-id-token"))
+        val oidcRequest = server.takeRequest()
+        assertEquals("/api/v1/providers/oidc/sign-in", oidcRequest.path)
+        assertTrue(oidcRequest.body.readUtf8().contains("\"idToken\":\"oidc-id-token\""))
     }
 
     @Test fun `temporary refresh server error preserves locally held token`() = runBlocking {

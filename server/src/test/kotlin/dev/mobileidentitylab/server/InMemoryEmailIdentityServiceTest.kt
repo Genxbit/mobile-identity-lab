@@ -172,6 +172,44 @@ class InMemoryEmailIdentityServiceTest {
         assertEquals(401, resetLogin.statusCode)
     }
 
+    @Test
+    fun `federated identity requires verified email and does not auto link local accounts`() {
+        val service = service()
+        val unverified = assertFailsWith<IdentityOperationRequestException> {
+            service.createFederatedSession("google", "subject-1", EMAIL, emailVerified = false)
+        }
+        assertEquals(401, unverified.statusCode)
+
+        registerAndVerify(service)
+        val conflict = assertFailsWith<IdentityOperationRequestException> {
+            service.createFederatedSession("google", "subject-1", EMAIL, emailVerified = true)
+        }
+        assertEquals(409, conflict.statusCode)
+        assertTrue(conflict.message!!.contains("automatic account linking is disabled"))
+
+        service.reset()
+        val first = service.createFederatedSession("google", "subject-1", EMAIL, emailVerified = true)
+        val second = service.createFederatedSession("google", "subject-1", EMAIL, emailVerified = true)
+        assertTrue(first.authenticated)
+        assertTrue(second.authenticated)
+        assertEquals(first.userId, second.userId)
+    }
+
+    @Test
+    fun `facebook identity does not trust or expose the email permission value`() {
+        val service = service()
+        registerAndVerify(service)
+        val facebook = service.createFederatedSession("facebook", "subject-42", null, emailVerified = false)
+        assertTrue(facebook.authenticated)
+        assertEquals("Facebook account", facebook.userId)
+        val profile = service.profile(assertNotNull(facebook.accessToken))
+        assertFalse(profile.profile.containsKey("email"))
+
+        val repeated = service.createFederatedSession("facebook", "subject-42", null, emailVerified = false)
+        assertEquals("Facebook account", repeated.userId)
+        assertTrue(repeated.authenticated)
+    }
+
     private fun service() = InMemoryEmailIdentityService(exposeVerificationCode = true)
 
     private fun register(service: EmailIdentityService) =

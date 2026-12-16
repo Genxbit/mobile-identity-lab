@@ -7,8 +7,6 @@ enum class IdentityOperation(val path: String, val method: String = "POST") {
     PASSKEY_REGISTRATION_VERIFY("/api/v1/passkeys/registration/verify"),
     PASSKEY_AUTHENTICATION_OPTIONS("/api/v1/passkeys/authentication/options"),
     PASSKEY_AUTHENTICATION_VERIFY("/api/v1/passkeys/authentication/verify"),
-    GOOGLE_NONCE("/api/v1/providers/google/nonce"), GOOGLE_SIGN_IN("/api/v1/providers/google/sign-in"),
-    FACEBOOK_SIGN_IN("/api/v1/providers/facebook/sign-in"),
     SESSION("/api/v1/session", "GET"), REFRESH("/api/v1/session/refresh"), LOGOUT("/api/v1/session/logout"),
     EXPIRE_SESSION("/api/v1/lab/session/expire"), REVOKE_SESSION("/api/v1/lab/session/revoke"),
     MFA_ENROLL("/api/v1/mfa/enrollment"), MFA_CHALLENGE("/api/v1/mfa/challenge"), MFA_VERIFY("/api/v1/mfa/verify"),
@@ -24,11 +22,8 @@ data class IdentityOperationRequest(
     val newEmail: String? = null,
     val password: String? = null,
     val code: String? = null,
-    val nonce: String? = null,
-    val credential: Map<String, Any?>? = null,
     val requireMfa: Boolean? = null,
     val rotateRefreshToken: Boolean? = null,
-    val validateNonce: Boolean? = null,
     val ageSignal: String? = null,
 )
 
@@ -42,7 +37,6 @@ data class IdentityOperationResponse(
     val accessToken: String? = null,
     val refreshToken: String? = null,
     val expiresInSeconds: Long? = null,
-    val nonce: String? = null,
     val challengeId: String? = null,
     val demoCode: String? = null,
     val profile: Map<String, String>? = null,
@@ -66,8 +60,6 @@ class StubIdentityOperationService : IdentityOperationService {
     private var recoveryPendingEmail: String? = null
     private var pendingEmail: String? = null
     private var tokenVersion = 0
-    private var nonceVersion = 0
-    private var lastNonce: String? = null
     private var lastRefreshToken = "lab-refresh-0"
 
     override suspend fun execute(action: IdentityOperation, request: IdentityOperationRequest): IdentityOperationResponse {
@@ -88,16 +80,6 @@ class StubIdentityOperationService : IdentityOperationService {
             IdentityOperation.PASSKEY_REGISTRATION_VERIFY,
             IdentityOperation.PASSKEY_AUTHENTICATION_OPTIONS,
             IdentityOperation.PASSKEY_AUTHENTICATION_VERIFY -> fail("Passkey operations are handled by the WebAuthn service")
-            IdentityOperation.GOOGLE_NONCE -> {
-                lastNonce = "lab-nonce-${++nonceVersion}"
-                IdentityOperationResponse(message = "Simulated nonce issued", nonce = lastNonce)
-            }
-            IdentityOperation.GOOGLE_SIGN_IN -> {
-                if (request.validateNonce == true && (request.nonce == null || request.nonce != lastNonce)) fail("Nonce validation failed")
-                lastNonce = null
-                providerLogin(email, "Google Sign-In")
-            }
-            IdentityOperation.FACEBOOK_SIGN_IN -> providerLogin(email, "Facebook Login")
             IdentityOperation.SESSION -> session()
             IdentityOperation.REFRESH -> {
                 if (!active) fail("No active session")
@@ -177,7 +159,9 @@ class StubIdentityOperationService : IdentityOperationService {
                         action.name.lowercase() to if (action.name.lowercase() in implemented) "implemented" else "stubbed"
                     } + mapOf(
                         "passkeys" to "implemented",
-                        "oidc_pkce" to "external-authorization-server-required",
+                        "google_sign_in" to "configuration-required",
+                        "facebook_login" to "configuration-required",
+                        "oidc_pkce" to "configuration-required",
                     ),
                 )
             }
@@ -186,7 +170,7 @@ class StubIdentityOperationService : IdentityOperationService {
     }
 
     override suspend fun reset(): IdentityOperationResponse {
-        users.clear(); currentUser = null; active = false; mfaEnrolled = false; mfaPassed = false; mfaRequired = false; mfaChallengeActive = false; recoveryPendingEmail = null; pendingEmail = null; tokenVersion = 0; nonceVersion = 0; lastNonce = null; lastRefreshToken = "lab-refresh-0"
+        users.clear(); currentUser = null; active = false; mfaEnrolled = false; mfaPassed = false; mfaRequired = false; mfaChallengeActive = false; recoveryPendingEmail = null; pendingEmail = null; tokenVersion = 0; lastRefreshToken = "lab-refresh-0"
         return IdentityOperationResponse(message = "Lab state reset", sessionStatus = "anonymous")
     }
 
@@ -195,12 +179,6 @@ class StubIdentityOperationService : IdentityOperationService {
         tokenVersion++
         val response = tokenResponse(message)
         return response.copy(requiresMfa = requireMfa, userId = currentUser)
-    }
-
-    private fun providerLogin(email: String?, provider: String): IdentityOperationResponse {
-        if (email.isNullOrBlank()) fail("Enter a test email before using the provider stub")
-        users.add(email); currentUser = email
-        return startSession(false, "$provider result accepted by stub; provider token was not validated")
     }
 
     private fun tokenResponse(message: String, rotateRefreshToken: Boolean = true): IdentityOperationResponse {

@@ -19,18 +19,9 @@ data class MfaVerificationRequest(val code: String)
 data class RecoveryCompletionRequest(val email: String, val code: String)
 data class EmailVerificationRequest(val code: String? = null)
 data class PasskeyVerificationRequest(val ceremonyId: String, val credentialJson: String)
-data class GoogleSignInRequest(
-    val email: String,
-    val nonce: String?,
-    val credential: Map<String, Any?>,
-    val validateNonce: Boolean = true,
-    val requireMfa: Boolean = false,
-)
-data class FacebookSignInRequest(
-    val email: String,
-    val credential: Map<String, Any?>,
-    val requireMfa: Boolean = false,
-)
+data class GoogleSignInRequest(val idToken: String)
+data class FacebookSignInRequest(val accessToken: String)
+data class OidcSignInRequest(val idToken: String)
 data class RefreshSessionRequest(val rotateRefreshToken: Boolean = true, val refreshToken: String? = null)
 data class AgeAssuranceRequest(val ageSignal: String)
 

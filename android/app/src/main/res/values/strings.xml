@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="not_checked_yet">Not checked yet</string>
-    <string name="initial_screen_message">Choose an authentication method to begin. All flows are simulated.</string>
+    <string name="initial_screen_message">Choose an authentication method to explore. Some integrations need your provider setup.</string>
     <string name="initial_event">Lab ready — simulated functionality only</string>
     <string name="backend_url_updated">Backend URL updated</string>
     <string name="invalid_backend_url">Enter a valid HTTP or HTTPS backend URL</string>
@@ -9,8 +9,11 @@
     <string name="backend_unavailable">Unavailable — check server and URL</string>
     <string name="backend_health_check_completed">Backend health check completed</string>
     <string name="backend_health_check_failed">Backend health check failed</string>
-    <string name="oidc_server_required">OIDC/PKCE requires an external authorization server; no sign-in fallback was used</string>
-    <string name="oidc_code_received">External OIDC authorization returned a code; token exchange is not implemented in Phase 2</string>
+    <string name="provider_sign_in_configuration_required">Provider sign-in needs its native app configuration. No email input or simulated credential is used.</string>
+    <string name="oidc_setup_required">Set oidcIssuer and oidcClientId in local Gradle properties and OIDC_ISSUER and OIDC_CLIENT_ID on the server. Register the redirect URI shown in the README.</string>
+    <string name="oidc_browser_flow_ready">Sign in opens your authorization server in the system browser. The app uses authorization code with PKCE and validates the returned ID token with the backend.</string>
+    <string name="continue_with_oidc">Continue with OIDC</string>
+    <string name="oidc_authorization_failed">OIDC sign-in did not complete. Check the issuer and redirect URI configuration.</string>
     <string name="operation_completed">%1$s: completed (%2$s)</string>
     <string name="simulated_lowercase">simulated</string>
     <string name="real_lowercase">real</string>
@@ -55,7 +58,6 @@
     <string name="cancel">Cancel</string>
     <string name="change_demo_email">Change demo email</string>
     <string name="check_health">Check health</string>
-    <string name="check_the_demo_google_sign_in_nonce">Check the demo Google sign-in nonce.</string>
     <string name="choose_a_sign_in_method">Choose a sign-in method</string>
     <string name="choose_age_range">Choose age range</string>
     <string name="clear_credentials">Clear credentials</string>
@@ -118,7 +120,6 @@
     <string name="new_test_email">New test email</string>
     <string name="no_age_decision_was_made">No age decision was made.</string>
     <string name="no_email_will_be_sent">No email will be sent.</string>
-    <string name="nonce_validation">Nonce validation</string>
     <string name="not_configured">Not configured</string>
     <string name="oidc">OIDC</string>
     <string name="oidc_pkce">OIDC / PKCE</string>

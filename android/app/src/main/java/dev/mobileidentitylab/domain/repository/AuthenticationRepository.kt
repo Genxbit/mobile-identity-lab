@@ -14,4 +14,6 @@ interface AuthenticationRepository {
     suspend fun createGoogleNonce(): NonceResponse
     suspend fun signInWithGoogle(request: GoogleSignInRequest): SessionResponse
     suspend fun signInWithFacebook(request: FacebookSignInRequest): SessionResponse
+    suspend fun createOidcNonce(): NonceResponse
+    suspend fun signInWithOidc(request: OidcSignInRequest): SessionResponse
 }

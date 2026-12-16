@@ -239,11 +239,19 @@ internal fun DemoContent(
                     DemoPage.SignIn -> {
                         if (state.method == AuthenticationMethod.OIDC_PKCE) {
                             DemoHeading(stringResource(R.string.external_sign_in))
-                            Text(stringResource(R.string.not_configured))
-                            Text(stringResource(R.string.this_demo_needs_an_external_authorization_server_to_try_oidc))
+                            Text(stringResource(if (state.oidcConfigured) R.string.oidc_browser_flow_ready else R.string.oidc_setup_required))
+                            Spacer(Modifier.height(20.dp))
+                            DemoButton(stringResource(R.string.continue_with_oidc), !busy && state.oidcConfigured, {
+                                actions.login("", "")
+                            }, loading = state.loadingOperation == stringResource(R.string.oidc_pkce_action))
                         } else {
                             val emailMethod = state.method == AuthenticationMethod.EMAIL_PASSWORD
                             val passkeyMethod = state.method == AuthenticationMethod.PASSKEY
+                            val providerConfigured = when (state.method) {
+                                AuthenticationMethod.GOOGLE -> state.googleConfigured
+                                AuthenticationMethod.FACEBOOK -> state.facebookConfigured
+                                else -> true
+                            }
                             val loginAction = when (state.method) {
                                 AuthenticationMethod.EMAIL_PASSWORD -> stringResource(R.string.email_login_action)
                                 AuthenticationMethod.PASSKEY -> stringResource(R.string.passkey_login_action)
@@ -263,17 +271,13 @@ internal fun DemoContent(
                             Spacer(Modifier.height(if (keyboardOpen) 12.dp else 35.dp))
                             JourneyHeading(title)
                             Spacer(Modifier.height(16.dp))
-                            JourneyBody(stringResource(if (passkeyMethod) R.string.choose_a_passkey_saved_for_this_app else R.string.use_a_test_account))
-                            if (state.method == AuthenticationMethod.GOOGLE) {
-                                SettingToggle(
-                                    title = stringResource(R.string.nonce_validation),
-                                    description = stringResource(R.string.check_the_demo_google_sign_in_nonce),
-                                    checked = state.validateNonce,
-                                    onCheckedChange = actions.setValidateNonce,
-                                )
-                            }
+                            JourneyBody(stringResource(when {
+                                passkeyMethod -> R.string.choose_a_passkey_saved_for_this_app
+                                emailMethod -> R.string.use_a_test_account
+                                else -> R.string.provider_sign_in_configuration_required
+                            }))
                             Spacer(Modifier.height(24.dp))
-                            if (!passkeyMethod) JourneyField(email, onEmail, stringResource(R.string.test_email), !busy, KeyboardType.Email,
+                            if (emailMethod) JourneyField(email, onEmail, stringResource(R.string.test_email), !busy, KeyboardType.Email,
                                 imeAction = if (emailMethod) ImeAction.Next else ImeAction.Done,
                                 leadingIcon = R.drawable.ic_demo_mail)
                             if (emailMethod) {
@@ -296,15 +300,15 @@ internal fun DemoContent(
                                 )
                             }
                             if (showRequiredFields) {
-                                Text(if (emailMethod) stringResource(R.string.enter_a_test_email_and_password) else stringResource(R.string.enter_a_test_email),
+                                Text(stringResource(R.string.enter_a_test_email_and_password),
                                     Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error)
                             }
                             Spacer(Modifier.height(if (keyboardOpen) 24.dp else if (emailMethod) 100.dp else 36.dp))
                             DemoButton(
                                 stringResource(R.string.sign_in),
-                                !busy,
+                                !busy && providerConfigured,
                                 {
-                                    showRequiredFields = !passkeyMethod && (email.isBlank() || (emailMethod && password.isBlank()))
+                                    showRequiredFields = emailMethod && (email.isBlank() || password.isBlank())
                                     if (!showRequiredFields) {
                                         actions.login(email.trim(), password)
                                     }

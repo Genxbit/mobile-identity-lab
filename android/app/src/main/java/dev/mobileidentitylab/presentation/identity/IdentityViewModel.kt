@@ -13,8 +13,6 @@ import dev.mobileidentitylab.BuildConfig
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.data.repository.ApiResponseException
 import dev.mobileidentitylab.data.remote.dto.*
-import dev.mobileidentitylab.domain.auth.OidcAuthorizationResult
-import dev.mobileidentitylab.domain.auth.OidcPkceClient
 import dev.mobileidentitylab.domain.model.AuthenticationMethod
 import dev.mobileidentitylab.domain.model.BackendConnectionStatus
 import dev.mobileidentitylab.domain.model.RefreshStrategy
@@ -57,7 +55,6 @@ data class IdentityUiState(
     val tokenExpiresInSeconds: Long? = null,
     val refreshStrategy: RefreshStrategy = RefreshStrategy.MANUAL,
     val rotateRefreshToken: Boolean = true,
-    val validateNonce: Boolean = true,
     val requireMfa: Boolean = false,
     val demoCode: String? = null,
     val profile: Map<String, String> = emptyMap(),
@@ -66,11 +63,15 @@ data class IdentityUiState(
     val demoPasskeyEmail: String? = null,
     val features: Map<String, String> = DEFAULT_FEATURES,
     val events: List<String> = emptyList(),
+    val oidcNonce: String? = null,
+    val oidcConfigured: Boolean = BuildConfig.OIDC_ISSUER.isNotBlank() && BuildConfig.OIDC_CLIENT_ID.isNotBlank(),
+    val googleConfigured: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
+    val facebookConfigured: Boolean = BuildConfig.FACEBOOK_APP_ID.isNotBlank() && BuildConfig.FACEBOOK_CLIENT_TOKEN.isNotBlank(),
 ) {
     companion object {
         val DEFAULT_FEATURES = mapOf(
-            "email_password" to "implemented", "passkeys" to "implemented", "google_sign_in" to "stubbed",
-            "facebook_login" to "stubbed", "oidc_pkce" to "external-authorization-server-required",
+            "email_password" to "implemented", "passkeys" to "implemented", "google_sign_in" to "configuration-required",
+            "facebook_login" to "configuration-required", "oidc_pkce" to "configuration-required",
             "token_storage" to "stubbed", "refresh_rotation" to "stubbed", "mfa" to "stubbed",
             "account_recovery" to "stubbed", "email_management" to "stubbed", "age_assurance" to "stubbed",
             "protected_profile" to "implemented", "session" to "implemented", "refresh" to "implemented",
@@ -90,7 +91,6 @@ class IdentityViewModel @Inject constructor(
     private val passkeyAuthentication: PasskeyAuthenticationUseCase,
     private val googleSignIn: GoogleSignInUseCase,
     private val facebookSignIn: FacebookSignInUseCase,
-    private val oidcPkceClient: OidcPkceClient,
     private val sessionManager: SessionManager,
     private val tokenStorage: TokenStorage,
 ) : ViewModel() {
@@ -190,7 +190,6 @@ class IdentityViewModel @Inject constructor(
         else proactiveRefresh?.cancel()
     }
     fun setRotateRefreshToken(enabled: Boolean) = mutableUiState.update { it.copy(rotateRefreshToken = enabled) }
-    fun setValidateNonce(enabled: Boolean) = mutableUiState.update { it.copy(validateNonce = enabled) }
     fun setRequireMfa(enabled: Boolean) = mutableUiState.update { it.copy(requireMfa = enabled) }
 
     fun register(email: String, password: String) = submit(context.getString(R.string.email_registration_action)) {
@@ -204,10 +203,10 @@ class IdentityViewModel @Inject constructor(
             }
             AuthenticationMethod.PASSKEY -> submit(context.getString(R.string.passkey_login_action)) { passkeyAuthentication(activity) }
             AuthenticationMethod.GOOGLE -> submit(context.getString(R.string.google_sign_in_action)) {
-                googleSignIn(email, uiState.value.validateNonce, uiState.value.requireMfa)
+                googleSignIn(activity, uiState.value.requireMfa)
             }
             AuthenticationMethod.FACEBOOK -> submit(context.getString(R.string.facebook_login_action)) {
-                facebookSignIn(email, uiState.value.requireMfa)
+                facebookSignIn(activity, uiState.value.requireMfa)
             }
             AuthenticationMethod.OIDC_PKCE -> startOidcAuthorization()
         }
@@ -291,13 +290,21 @@ class IdentityViewModel @Inject constructor(
     }) { developerToolsRepository.resetLab() }
 
     private fun startOidcAuthorization() {
-        submit(context.getString(R.string.oidc_pkce_action)) {
-            when (oidcPkceClient.startAuthorization()) {
-                OidcAuthorizationResult.NotConfigured -> OperationResponse(message = context.getString(R.string.oidc_server_required))
-                is OidcAuthorizationResult.AuthorizationCode -> OperationResponse(message = context.getString(R.string.oidc_code_received))
-            }
-        }
+        submit(context.getString(R.string.oidc_pkce_action), onResult = { result ->
+            mutableUiState.update { it.copy(oidcNonce = result.nonce) }
+        }) { authenticationRepository.createOidcNonce() }
     }
+
+    fun consumeOidcNonce() = mutableUiState.update { it.copy(oidcNonce = null) }
+
+    fun completeOidcAuthorization(idToken: String) = submit(context.getString(R.string.oidc_pkce_action)) {
+        authenticationRepository.signInWithOidc(OidcSignInRequest(idToken))
+    }
+
+    fun oidcAuthorizationFailed() = failed(
+        context.getString(R.string.oidc_pkce_action),
+        context.getString(R.string.oidc_authorization_failed),
+    )
 
     fun clearOperationError() = mutableUiState.update { it.copy(operationFailed = false, operationErrorMessage = null) }
 

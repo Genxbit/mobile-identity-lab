@@ -2,13 +2,13 @@
 
 ## Current checkpoint
 
-**Phases 2–6 are complete.** The Android Compose app and Ktor backend provide the demo-oriented identity learning surface. Phase 4 adds a deliberately small, Ktor-managed email identity flow with Argon2id password hashes, local-only email verification codes, short-lived access tokens, rotating refresh tokens, logout, and a protected profile. Phase 5 adds Android token storage comparisons and refresh lifecycle behavior. Phase 6 adds Credential Manager passkey creation/discoverable sign-in and library-backed WebAuthn verification, with only public credential data in in-memory server state. Automated backend and Android tests pass. A live Credential Manager passkey ceremony was not verified on the Pixel; that provider-specific check needs a publicly hosted Digital Asset Links association and a credential provider that accepts the installed app. The same association/provider requirements apply to an emulator. Accounts, sessions and credentials disappear on server restart. Google/Facebook/OIDC, MFA, recovery, email change, and age-assurance flows remain simulated. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
+**Phases 2–7 implementation is complete.** The Android Compose app and Ktor backend provide local email/session flows, Credential Manager passkeys, Google Sign-In, Facebook Login, and an external OIDC authorization-code flow with PKCE. The server verifies provider credentials before issuing local sessions. Google, Meta and OIDC applications still need operator-supplied configuration; they were not registered or provisioned for this project, and live provider login remains unverified. A live Credential Manager passkey ceremony also remains unverified because Digital Asset Links and an accepting credential provider are not configured. These constraints apply to both physical devices and emulators where relevant. Accounts, sessions and credentials disappear on server restart. MFA, recovery, email change, and age-assurance flows remain simulated. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
 
 ## Phase 2 delivered
 
 - Android Compose identity interface with backend URL configuration, authentication methods, session and account controls, feature status, and a sanitized event log.
 - Retrofit endpoints grouped by API family and five Android repository contracts for authentication, session, account, profile, and developer tools. Multi-step authentication flows use focused use cases.
-- Hilt dependency injection, OkHttp networking, Timber logging, StateFlow UI state, and replaceable platform-authentication, OIDC, session, and token-storage interfaces.
+- Hilt dependency injection, OkHttp networking, Timber logging, StateFlow UI state, focused Google/Facebook credential-provider interfaces, passkey/session/token-storage interfaces, and an AppAuth OIDC browser flow.
 - Ktor endpoint coverage for email/password, provider sign-in, sessions and refresh, MFA, recovery, email changes/verification, Age Signals account linkage, protected profile, and development controls. Phase 6 replaced the simulated passkey endpoints with the WebAuthn service.
 - OpenAPI contract, architecture notes, feature matrix, and implementation roadmap.
 - Backend contract tests and Android repository/use-case unit tests.
@@ -20,10 +20,10 @@
 - Implemented email registration/login and session endpoints return `simulated: false`. Passwords are Argon2id-hashed, and access/refresh tokens are opaque random values stored as hashes on the server. Account/session persistence, rate limiting, and real email delivery are out of scope.
 - Email verification is a ten-minute, one-time local account-state transition. The development code is returned to the same app session, so it does not prove mailbox access; no email is sent.
 - Passkey ceremonies are verified with Yubico's WebAuthn server library; automated tests cover signatures, challenge, origin/RP binding, expiry, replay, and account binding. Attestation trust is not evaluated, and live device/provider validation remains pending.
-- Google/Facebook credentials are simulated and never validated with provider SDKs.
+- Google and Facebook use native provider SDKs; Ktor validates the ID/access tokens against provider configuration. Provider app setup is operator-owned and no email-based auto-linking occurs.
 - Android supports in-memory tokens, intentionally unencrypted DataStore, and AES-GCM encrypted DataStore using Android Keystore. Storage selection applies on next sign-in. Keystore protects stored bytes at rest but does not protect secrets from a compromised/running app. Never use personal passwords or credentials.
 - Refresh can be manual, reactive after a protected-profile HTTP 401 (one retry), or proactive while the app process is alive. Invalid refresh clears local credentials; transient failures preserve them. Server sessions remain in memory, so a backend restart invalidates restored client tokens.
-- The backend is not an OAuth/OIDC authorization server. See [architecture](ARCHITECTURE.md) for the future external-server + PKCE boundary.
+- OIDC uses AppAuth with an external issuer and the system browser; Ktor validates ID tokens as a relying-party/resource API and is not an authorization server.
 - Development-only backend controls require both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true`.
 
 ## Phase 3 delivered
@@ -42,9 +42,13 @@ Native Credential Manager testing on a Pixel and an emulator has the same RP-dom
 
 Credential-provider acceptance is a separate requirement. Google's credential-sharing guide says Google Password Manager requires the app to be published on Google Play for app/site credential sharing; a locally sideloaded debug APK may therefore be rejected. Other Credential Manager providers may have different rules. See the [README testing notes](../README.md#native-passkey-testing).
 
+## Phase 7 delivered
+
+Google Sign-In obtains a provider ID token with Credential Manager; Facebook Login obtains an access token with Meta's Android SDK. AppAuth performs OIDC discovery, browser authorization, PKCE, state and token exchange. Ktor verifies Google/OIDC signatures and claims through Nimbus and checks Meta tokens against the configured app. Provider subject records map to in-memory lab accounts only when email is verified, and local accounts are never auto-linked by email. See the [provider setup guide](../README.md#optional-provider-setup).
+
 ## Next phase
 
-**Phase 7 — Federated sign-in and external OIDC/PKCE.**
+**Phase 8 — Account protection and lifecycle.**
 
 ## Related documents
 
