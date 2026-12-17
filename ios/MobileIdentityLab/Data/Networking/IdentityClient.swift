@@ -9,6 +9,11 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
     }
 }
 
+enum HTTPMethod: String {
+    case get = "GET"
+    case post = "POST"
+}
+
 @MainActor
 final class IdentityClient {
     let backend: Backend
@@ -32,10 +37,10 @@ final class IdentityClient {
         return URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
     }()
 
-    func request<Response: Decodable>(_ path: String, body: Data? = nil, token: String? = nil) async throws -> Response {
+    func request<Response: Decodable>(_ method: HTTPMethod, path: String, body: Data? = nil, token: String? = nil) async throws -> Response {
         var request = URLRequest(url: backend.url.appending(path: path))
+        request.httpMethod = method.rawValue
         if let body {
-            request.httpMethod = "POST"
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
@@ -55,7 +60,7 @@ final class IdentityClient {
 
     func checkHealth() async throws {
         struct Health: Decodable { let status: String }
-        let health: Health = try await request("health")
+        let health: Health = try await request(.get, path: "health")
         guard health.status == "ok" else { throw APIError.invalidResponse }
     }
 }
