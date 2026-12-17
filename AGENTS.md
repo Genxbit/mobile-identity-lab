@@ -2,7 +2,7 @@
 
 ## Project goals
 
-Build an understandable hands-on lab for native mobile identity and CIAM. Prefer small implementations using platform APIs and established security libraries. The Android app and platform-neutral Ktor API are active. The SwiftUI app lives in this monorepo. See `ios/README.md` and `docs/ROADMAP.md`.
+Build an understandable hands-on lab for native mobile identity and CIAM. Prefer small implementations using platform APIs and established security libraries. The Android app and platform-neutral Ktor API are active. The SwiftUI app lives in this monorepo. See the root `README.md` for setup and `docs/ROADMAP.md` for planned work.
 
 ## Development guidelines
 

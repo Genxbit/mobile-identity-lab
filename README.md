@@ -1,6 +1,8 @@
 # Mobile Identity Lab
 
-A hands-on mobile identity lab with Android Compose, SwiftUI and a Ktor backend. It explores email/password, passkeys, Google and Facebook sign-in, external OIDC with OAuth 2.0 Authorization Code + PKCE, TOTP MFA, sessions and token refresh, and account recovery. Email delivery and age assurance are simulated. The lab is for learning, not production use. [Run the iOS app on Simulator](ios/README.md#run-on-simulator).
+A hands-on mobile identity lab with Android Compose, SwiftUI and a Ktor backend. It explores email/password, passkeys, Google and Facebook sign-in, external OIDC with OAuth 2.0 Authorization Code + PKCE, TOTP MFA, sessions and token refresh, and account recovery. Email delivery and age assurance are simulated. The lab is for learning, not production use.
+
+**Quick links:** [Run Android](#android) · [Run iOS](#ios) · [Configure sign-in providers](#optional-sign-in-setup) · [Learn the flows](#learn-and-verify)
 
 ## The demo UI
 
@@ -25,9 +27,42 @@ More screens and artwork are in the [design reference](docs/design/phase-3-andro
 
 See the [authorization guide](docs/AUTHORIZATION_GUIDE.md) for short request/response examples and sequence diagrams.
 
-## Try it locally
+## Run locally
 
-These commands assume macOS. Install [Android Studio](https://developer.android.com/studio), [JDK 25](https://adoptium.net/temurin/releases/?version=25), and [Caddy](https://caddyserver.com/). In Android Studio’s SDK Manager, install Android SDK Platform 37.2 and Android SDK Platform-Tools. The app supports API 28+.
+The backend is shared by both apps; choose the matching Caddy configuration in the Android or iOS steps below. These steps assume macOS. Install [JDK 25](https://adoptium.net/temurin/releases/?version=25) and [Caddy](https://caddyserver.com/) (`brew install caddy` with Homebrew). For Android, also install [Android Studio](https://developer.android.com/studio), Android SDK Platform 37.2 and Platform-Tools. The app supports API 28+.
+
+### Start the backend
+
+At the repository root, start Ktor:
+
+```sh
+APP_ENV=development ./gradlew :server:run
+```
+
+Ktor listens on `127.0.0.1:8080`. Verify it in another terminal:
+
+```sh
+curl http://localhost:8080/health
+```
+
+Choose one Caddy configuration for the device you are testing; both serve HTTPS on port `8443` and forward traffic to Ktor. Keep the chosen proxy running while testing.
+
+For an **Android emulator or physical phone**, or a **physical iPhone**, use the LAN configuration:
+
+```sh
+export MAC_LAN_IP="$(ipconfig getifaddr en0)"
+caddy run --config docs/dev/Caddyfile
+```
+
+For an **iOS Simulator**, use the loopback configuration instead:
+
+```sh
+caddy run --config docs/dev/Caddyfile.simulator --adapter caddyfile
+```
+
+Do not run both configurations at the same time because they use the same port. On first run Caddy may ask for your Mac login password to trust its local development CA on the Mac.
+
+### Android
 
 Make the SDK and `adb` available in your terminal:
 
@@ -39,33 +74,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 adb devices
 ```
 
-### 1. Start Ktor
-
-In a terminal at the repository root:
-
-```sh
-APP_ENV=development ./gradlew :server:run
-```
-
-Ktor listens on `127.0.0.1:8080`. In another terminal, confirm it is ready:
-
-```sh
-curl http://localhost:8080/health
-```
-
-### 2. Start local HTTPS
-
-This is required because the Android app rejects cleartext API traffic. Keep Caddy running while using the app:
-
-```sh
-brew install caddy # first time only
-export MAC_LAN_IP="$(ipconfig getifaddr en0)"
-caddy run --config docs/dev/Caddyfile
-```
-
-Caddy serves HTTPS on port `8443` and forwards to Ktor. It uses a local development certificate authority.
-
-### 3. Trust the local certificate once
+#### Trust the local certificate once
 
 Connect an emulator or Pixel with USB debugging enabled. Confirm it appears in `adb devices`, then copy Caddy’s public root certificate:
 
@@ -75,7 +84,7 @@ adb push "$HOME/Library/Application Support/Caddy/pki/authorities/local/root.crt
 
 On the device, install it from **Settings → Security & privacy → More security settings → Encryption & credentials → Install a certificate → CA certificate**. Android may require a screen lock. The debug app trusts this user-installed CA; never install a CA you do not trust.
 
-### 4. Build and install
+#### Build and install
 
 For an **emulator** (default URL is `https://10.0.2.2:8443`):
 
@@ -96,9 +105,65 @@ If the app reports the backend unavailable, check that Ktor and Caddy are runnin
 
 To try MFA, open **Explore → Protect your account** and scan the setup QR code with an authenticator app. Recovery and email verification codes are shown only in this local development flow; no email is sent.
 
-## Optional sign-in setup
+### iOS
 
-Email/password works without provider accounts. Google, Facebook, OIDC, and live passkeys each need external setup; their buttons stay unavailable until configured. Keep all values local and never commit secrets. The Facebook app secret belongs only in the server environment.
+The SwiftUI app targets iOS 17+. Open `ios/MobileIdentityLab.xcodeproj` in Xcode. The iOS app has Home, Explore and Session tabs; its source is grouped by app setup, presentation, domain, data and resources under `ios/MobileIdentityLab/`.
+
+#### iOS Simulator
+
+Use the shared Ktor backend above and start the **iOS Simulator** Caddy configuration in another terminal.
+
+Trust the local Caddy root certificate once per simulator:
+
+```sh
+xcrun simctl keychain booted add-root-cert "$HOME/Library/Application Support/Caddy/pki/authorities/local/root.crt"
+```
+
+Open the Xcode project, select an iPhone Simulator and press **⌘R**. In the app, use **Developer tools → Check connection**. The simulator backend URL is `https://localhost:8443`.
+
+#### Physical iPhone
+
+The iPhone and Mac must be on the same Wi-Fi. `localhost` on the phone means the phone itself, so configure the app with your Mac’s LAN address. Start the shared backend and **LAN** Caddy configuration above. If `MAC_LAN_IP` was not set in that terminal, run:
+
+```sh
+export MAC_LAN_IP="$(ipconfig getifaddr en0)"
+echo "iPhone backend URL: https://${MAC_LAN_IP}:8443"
+```
+
+Install and trust Caddy’s root certificate on the iPhone once:
+
+1. In Finder, choose **Go → Go to Folder…** and open `~/Library/Application Support/Caddy/pki/authorities/local/`.
+2. AirDrop `root.crt` to your iPhone and accept it.
+3. Open **Settings** and install the downloaded profile. If **Profile Downloaded** does not appear, look under **General → VPN & Device Management**.
+4. Go to **General → About → Certificate Trust Settings** and enable full trust for **Caddy Local Authority**.
+
+This makes the iPhone trust certificates issued by your Mac’s local Caddy CA. Apple requires enabling full trust separately for manually installed root certificates; see [Apple’s instructions](https://support.apple.com/en-us/102390). In the app, open **Developer tools → Configure backend**, enter the printed `https://<MAC_LAN_IP>:8443` URL and tap **Check connection**. For `ERR_CERT_AUTHORITY_INVALID`, check certificate installation and full trust. For a timeout, check the IP, Wi-Fi and that Caddy is running.
+
+To run on your iPhone, add your Apple account in Xcode, connect the phone and create the ignored file `ios/Signing.local.xcconfig` with your own team ID:
+
+```xcconfig
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+```
+
+`ios/Signing.xcconfig` includes this local file. Select the phone as the Xcode run destination and press **⌘R**. The project’s default bundle identifier is `dev.mobileidentitylab.ios`.
+
+#### Try the iOS journey
+
+Choose **Sign in with email**. Use a fresh address such as `demo@example.test` and a disposable password of 15–128 characters. Tap **Create test account**, enter the displayed code and verify. No email is sent. Open the protected profile, refresh, relaunch to check restoration, then sign out and sign in again.
+
+A pending registration can resume on the same backend while the session and code are valid. Codes expire after ten minutes or five failed attempts. Use a fresh address after expiry. Ktor loses accounts and sessions on restart. Each HTTPS backend has its own Keychain entry. Signing out clears the local session first; if server revocation cannot be confirmed, the app warns that the remote session may still be active.
+
+#### iOS session and account experiments
+
+- **Token storage:** while signed in, choose memory or device-only Keychain under Session → Session experiments. The choice applies to the next session. Quitting discards in-memory credentials. Signing out clears both stores for this backend.
+- **Refresh:** manual is the default. Reactive refresh retries one protected-profile request after HTTP 401. Proactive refresh is best-effort while the app is open; it pauses in background and checks session status when the app returns.
+- **MFA:** start authenticator setup, add the displayed one-time URI to an authenticator app, then confirm with its current six-digit code. The URI contains the shared secret; keep it private. When an account requires MFA, sign-in pauses for the code before issuing a session.
+- **Recovery and email change:** local development codes appear in the app. Recovery changes the test password and revokes sessions. These codes do not prove mailbox access.
+- **Development controls:** expire/revoke/reset are disabled unless Ktor has both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true`. Keep these controls on a trusted local network and use disposable accounts.
+
+### Optional sign-in setup
+
+Email/password works without provider accounts. The provider setup below configures the Android integrations; live iOS federated sign-in is a later phase. Google, Facebook, OIDC, and live passkeys need external setup; their buttons stay unavailable until configured. Keep all values local and never commit secrets. The Facebook app secret belongs only in the server environment.
 
 <details>
 <summary>Google, Facebook, and OIDC configuration</summary>
@@ -181,7 +246,7 @@ Sign-in fails closed when provider settings are missing; it never falls back to 
 
 </details>
 
-### Passkey sign-in (requires public domain setup)
+#### Android passkey sign-in (requires public domain setup)
 
 Live passkey setup requires the same RP domain in the public domain association, Android app, and Ktor server. The API can remain local behind Caddy. If you do not control a public HTTPS domain, skip live passkey testing.
 
@@ -212,7 +277,7 @@ keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugke
 
 #### 2. Configure Android
 
-Build with `-PpasskeyRpId=<RP-domain>`, using the same domain as step 1. Gradle sets the app's `asset_statements` manifest resource to reference `https://<RP-domain>/.well-known/assetlinks.json`. Append this property to the install command in step 4 and reinstall the app.
+Build with `-PpasskeyRpId=<RP-domain>`, using the same domain as step 1. Gradle sets the app's `asset_statements` manifest resource to reference `https://<RP-domain>/.well-known/assetlinks.json`. Append this property to the Android install command above and reinstall the app.
 
 #### 3. Configure Ktor
 
@@ -245,5 +310,15 @@ After setup, create and verify an email test account, sign in, and register a pa
 - [Authorization flows](docs/AUTHORIZATION_GUIDE.md)
 - [Project state and roadmap](docs/PROJECT_STATE.md) · [Architecture](docs/ARCHITECTURE.md) · [Feature matrix](docs/FEATURE_MATRIX.md)
 - [API contract](docs/api/openapi.yaml) · [Security guidance](docs/SECURITY_GUIDANCE.md)
+
+Run the iOS unit tests in Xcode with **⌘U**. To include the local Ktor journey on a booted iPhone 17 Simulator, run this from the repository root with Ktor and Caddy running:
+
+```sh
+TEST_RUNNER_LOCAL_KTOR=1 xcodebuild -project ios/MobileIdentityLab.xcodeproj \
+  -scheme MobileIdentityLab -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -parallel-testing-enabled NO test
+```
+
+The live test uses a disposable account and a separate Keychain entry. Email/recovery delivery and email change are simulated; no email is sent. Age scenarios are user-selected and do not verify age. TOTP codes are verified by the local server.
 
 Use only disposable test data. Never enable lab reset controls on an untrusted network or deployed server. See [AGENTS.md](AGENTS.md) for project rules.

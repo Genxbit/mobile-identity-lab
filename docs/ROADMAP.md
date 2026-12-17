@@ -78,7 +78,7 @@ Phases 2–8 established the learning surface, demo UI, local identity/session f
 
 Across Phases 10–13, reuse the [Android journeys and artwork](design/phase-3-android/README.md) with native SwiftUI navigation, controls, alerts and SF Symbols. Use String Catalogs and shared semantic colors. Check light and dark appearance, Dynamic Type and VoiceOver as each screen lands. Include offline previews for each screen and relevant loading and error states.
 
-- Delivered one [iOS 17+ Xcode project](../ios/README.md) with SwiftUI, typed repositories, Keychain sessions and Swift Testing.
+- Delivered one [iOS 17+ Xcode project](../README.md#ios) with SwiftUI, typed repositories, Keychain sessions and Swift Testing.
 - Home supports HTTPS connection checks, registration with simulated code delivery, interrupted verification, verified sign-in, protected profile and logout. MFA stays locked until Phase 11.
 - Session restoration and manual refresh preserve credentials on transient failures and clear rejected refresh tokens. Eight tests passed on iPhone 17 Simulator including the live Ktor journey. See [project state](PROJECT_STATE.md) for validation limits.
 

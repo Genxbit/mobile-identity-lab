@@ -4,7 +4,7 @@ Use these documents as the persistent project context across work sessions:
 
 - [Project state and phase tracker](PROJECT_STATE.md) — what is implemented, what is explicitly out of scope, and the next open decisions.
 - [Architecture](ARCHITECTURE.md) — Android and Ktor architecture and the SwiftUI client.
-- [iOS setup](../ios/README.md) — Xcode, Simulator, HTTPS and tests.
+- [iOS setup](../README.md#ios) — Xcode, Simulator, HTTPS, physical-device setup and tests.
 - [Authorization flow guide](AUTHORIZATION_GUIDE.md) — concise phase-by-phase flow diagrams and Android code examples.
 - [Phase 3 Android demo design](design/phase-3-android/README.md) — mockups, artwork, icons, and interaction decisions.
 - [Implementation roadmap](ROADMAP.md) — planned sequence for replacing stubs with real learning implementations.

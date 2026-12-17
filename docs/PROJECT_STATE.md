@@ -49,7 +49,7 @@ Google Sign-In obtains a provider ID token with Credential Manager; Facebook Log
 
 ## Phase 10 delivered
 
-The [SwiftUI client](../ios/README.md) supports local HTTPS, email registration, interrupted verification, sign-in, protected profile, Keychain restoration, rotating refresh and logout. Pending MFA keeps the profile locked. Eight Swift Testing checks passed on iPhone 17 Simulator with iOS 26.5, including the local Ktor journey. Home was inspected in light and dark appearance with Dynamic Type. Physical iPhone and VoiceOver checks remain pending.
+The [SwiftUI client setup and journey](../README.md#ios) covers local HTTPS, email registration, interrupted verification, sign-in, protected profile, Keychain restoration, rotating refresh and logout. Pending MFA keeps the profile locked. Eight Swift Testing checks passed on iPhone 17 Simulator with iOS 26.5, including the local Ktor journey. Home was inspected in light and dark appearance with Dynamic Type. Physical iPhone and VoiceOver checks remain pending.
 
 ## Phase 11 delivered
 
