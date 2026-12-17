@@ -22,4 +22,12 @@
 | Email change | Simulated; remains deferred because identity keys and passkey/provider mappings currently use email | Phase 8 follow-up after stable account IDs |
 | Age assurance | Simulated user-selected scenario; API acknowledges it without an age decision or access change | Select a provider before real integration; document its consent, signal semantics, data requirements, and retention |
 | Lab reset/expire/revoke/capabilities | Email session reset/expire/revoke controls work in memory; disabled unless explicitly enabled | Remains development-only |
-| iOS | Reserved | Phase 10 |
+
+## Planned iOS client
+
+| Phase | Current status | Scope and dependencies |
+| --- | --- | --- |
+| 10 — Email and profile | Not started | SwiftUI, local HTTPS, verification, pending MFA handling, Keychain restore and refresh scoped to the backend |
+| 11 — Explore and Session | Not started | TOTP, recovery, simulated email change and age assurance, memory or Keychain, refresh strategies, rotation and development controls |
+| 12 — Passkeys | Not started | AuthenticationServices, associated domain and Ktor support for the iOS origin |
+| 13 — Federated sign-in | Not started | Google, Facebook and external OIDC with PKCE. Check token compatibility and record live validation separately. |

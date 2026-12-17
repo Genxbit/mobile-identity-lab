@@ -74,10 +74,37 @@ Phases 2–8 established the learning surface, demo UI, local identity/session f
 - Real provider integration is deferred. Select and approve an age assurance provider/API first, then document its consent flow, supported regions, returned signal semantics, data requirements, and retention before implementation.
 - No external provider has been selected, registered, or provisioned. Do not treat client-selected values as evidence or infer/fabricate age.
 
-## Phase 10 — Native iOS client (next)
+## Phase 10 — SwiftUI foundation and first iOS journey (next)
 
-- Add a Swift/UIKit and Swift Concurrency client against the stable platform-neutral API.
-- Use iOS-native authentication and Keychain implementations; keep provider-specific behavior behind platform adapters.
+Across Phases 10–13, reuse the [Android journeys and artwork](design/phase-3-android/README.md) with native SwiftUI navigation, controls, alerts and SF Symbols. Use String Catalogs and shared semantic colors. Check light and dark appearance, Dynamic Type and VoiceOver as each screen lands. Include offline previews for each screen and relevant loading and error states.
+
+- Create [one Xcode project under `ios/`](../ios/README.md) targeting iOS 17+, with one app and one unit test target. Follow the [iOS architecture](ARCHITECTURE.md#ios) and add repositories as features need them.
+- From Home, configure the HTTPS backend and check health. Support registration with a local code (delivery is simulated), verified email sign-in, protected profile and logout. Handle interrupted verification. If Ktor returns `mfa_pending`, explain that a second factor is required and keep the profile locked. Phase 11 adds code entry.
+- Restore and refresh Keychain sessions only against their original backend. Clear credentials on definitive refresh rejection and retain them on transient failures. Test backend changes, verification, pending MFA and session transitions with Swift Testing. Build and exercise the journey on a simulator or device, then document local Caddy trust and setup.
+
+## Phase 11 — Complete the iOS demo journeys
+
+- Complete Home, Explore and Session. Add TOTP enrollment, confirmation and challenge verification for every sign-in method, plus password recovery. Clearly label simulated code delivery, email change and age assurance.
+- Offer in-memory or Keychain storage, manual refresh, one reactive retry after a profile 401, proactive refresh while running and a rotation toggle. Keep session experiments together and distinguish clearing local credentials from server logout.
+- Add feature status, a sanitized event log and development-only expiration, revocation and reset when enabled by Ktor. Test challenge expiry, recovery, rotation, concurrent refresh attempts and disabled controls.
+
+## Phase 12 — Native iOS passkeys
+
+- Use AuthenticationServices for verified-account registration and discoverable sign-in. Map the existing WebAuthn options and results at the adapter boundary. Keep verification in Ktor with Yubico.
+- Extend Ktor’s Android-only origin configuration to accept the exact configured iOS HTTPS origin independently. Test each platform alone and together, including rejection of unexpected origins and RP IDs.
+- Document signing, the matching RP ID, the [Associated Domains entitlement](https://developer.apple.com/documentation/authenticationservices/supporting-passkeys) with `webcredentials` and the domain’s `/.well-known/apple-app-site-association` entry for the app ID. Test cancellation, missing credentials, malformed responses and rejection. Record live testing gaps if signing or domain setup is unavailable.
+
+## Phase 13 — Federated sign-in and iOS demo completion
+
+Check each SDK’s output against Ktor before wiring up its adapter. Reuse typed endpoints where compatible and document any necessary contract changes.
+
+- **Google** — Verify the server nonce reaches the ID token and its audience matches Ktor’s configuration.
+- **Facebook** — Check access token availability and Limited Login behavior. Ktor currently accepts an access token only. Keep unsupported token types disabled until a matching verifier exists.
+- **OIDC** — Use the system browser and authorization code flow with PKCE, state and nonce. Check the iOS client ID, registered redirect URI and accepted audience. Ktor remains the relying party.
+
+Keep configuration local and disable unconfigured methods without simulated fallback. Sign in with Apple is optional future work. Obtain explicit approval before registering services or publishing domain associations.
+
+**Demo completion** requires all planned journeys, clear simulation labels, accessible loading, error and cancellation states, passing builds and focused tests. Update the iOS setup guide, project state and feature matrix. Record simulator and device results separately from any live provider or domain checks still pending.
 
 ## Completion criteria for a real feature
 

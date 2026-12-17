@@ -2,7 +2,7 @@
 
 ## Project goals
 
-Build an understandable hands-on lab for native mobile identity and CIAM. Prefer small implementations using platform APIs and established security libraries. The Android app and platform-neutral Ktor API are active; `ios/` remains reserved until its roadmap phase.
+Build an understandable hands-on lab for native mobile identity and CIAM. Prefer small implementations using platform APIs and established security libraries. The Android app and platform-neutral Ktor API are active. The native iOS client is planned across Phases 10–13 in this monorepo. See the plan in `ios/README.md` and `docs/ROADMAP.md`.
 
 ## Development guidelines
 
@@ -10,7 +10,7 @@ Build an understandable hands-on lab for native mobile identity and CIAM. Prefer
 - Keep Android `minSdk` at API 28 or later while the native passkey flow depends on Credential Manager.
 - Keep simulated behavior explicitly labeled; never imply that stubs verify identities, signatures, or tokens.
 - Never log passwords, tokens, authorization codes, passkey challenges, credential IDs/assertions, or recovery/MFA codes. Use only test accounts.
-- Require HTTPS for Android API traffic. Keep cleartext disabled, and use the documented Caddy local-CA workflow for physical-device development.
+- Require HTTPS for Android and iOS API traffic. Keep cleartext disabled, and use the documented Caddy local-CA workflow for physical-device development.
 - Keep lab-only routes disabled unless both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true` are explicitly set for local development.
 - Do not silently fall back from a future real authenticator to a stub.
 - Prefer real platform APIs and established security libraries when a feature's real implementation phase begins.
@@ -19,10 +19,11 @@ Build an understandable hands-on lab for native mobile identity and CIAM. Prefer
 - Ask the user for explicit approval before creating public endpoints or tunnels, publishing or uploading project data, registering online resources, provisioning external services, or otherwise exposing this project or device to a third party. This includes temporary or free services and test setups. Explain what data or service will be exposed and to whom before asking. Do not treat a general request to set up or test the project as approval for these external actions.
 - Keep screen-level Compose UI stateless: collect state in the screen/ViewModel wrapper and pass state plus callbacks into content composables.
 - Add a representative `@Preview` for every screen-level content composable. Previews must use sample state and callbacks without a ViewModel, Hilt, network access, or other runtime services.
+- For SwiftUI screens, keep views focused on rendering and user events, inject dependencies through initializers from an app composition root, and add representative `#Preview` examples with sample state/fakes and no network or Keychain access. Do not add a DI framework without a demonstrated need.
 
 ## Durable project context
 
-Read [project state](docs/PROJECT_STATE.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), [security guidance](docs/SECURITY_GUIDANCE.md), and the [OpenAPI contract](docs/api/openapi.yaml) before changing phase scope or API behavior. Keep the docs index and README current. The iOS implementation is deferred.
+Read [project state](docs/PROJECT_STATE.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), [security guidance](docs/SECURITY_GUIDANCE.md), and the [OpenAPI contract](docs/api/openapi.yaml) before changing phase scope or API behavior. Keep the docs index and README current. Keep the Xcode project, app and unit tests under `ios/`.
 
 ## Specialist agents
 

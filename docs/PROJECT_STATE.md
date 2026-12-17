@@ -13,7 +13,6 @@
 - OpenAPI contract, architecture notes, feature matrix, and implementation roadmap.
 - Backend contract tests and Android repository/use-case unit tests.
 - Physical Pixel LAN workflow verified: the app reached the development backend and displayed `Available (HTTP 200)`. The current machine IP is intentionally not recorded here.
-- `ios/` remains reserved for its later roadmap phase.
 
 ## Security and simulation notes
 
@@ -50,7 +49,9 @@ Google Sign-In obtains a provider ID token with Credential Manager; Facebook Log
 
 ## Next phase
 
-**Phase 10 — Native iOS client.** Begin the Swift/UIKit and Swift Concurrency client against the existing platform-neutral Ktor API. Keep provider-specific age assurance integration deferred until a provider is selected.
+**Phase 10 — SwiftUI foundation and first iOS journey.** Implementation has not started. Create the [Xcode project](../ios/README.md) under `ios/` and connect the email and protected profile journey to local Ktor over HTTPS. Handle interrupted verification, pending MFA and backend-specific Keychain sessions.
+
+[Phases 11–13](ROADMAP.md#phase-11--complete-the-ios-demo-journeys) add the remaining account and session flows, passkeys and federated sign-in. Ktor currently accepts only an Android passkey origin. Check iOS provider token types, nonces and audiences before integrating each SDK.
 
 ## Related documents
 
