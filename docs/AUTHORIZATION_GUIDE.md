@@ -13,7 +13,7 @@ sequenceDiagram
     participant A as Android app
     participant S as Ktor server
     A->>S: POST /api/v1/auth/register (email, password)
-    S->>S: Hash password; create account and session
+    S->>S: Hash password and create account/session
     S-->>A: Session + simulated verification code
     A->>S: POST /api/v1/auth/email/verify (code)
     S-->>A: Account marked verified
