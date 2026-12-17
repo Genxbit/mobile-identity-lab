@@ -13,10 +13,10 @@ sequenceDiagram
     participant A as Mobile app
     participant S as Ktor
     A->>S: POST /api/v1/auth/register (email, password)
-    S->>S: Hash password; create restricted session
+    S->>S: Hash password and create restricted session
     S-->>A: SessionResponse + development code
     A->>S: POST /api/v1/auth/email/verify (code, bearer token)
-    S-->>A: OperationResponse; account verified
+    S-->>A: OperationResponse and verified account
 ```
 
 ### Android
@@ -104,19 +104,16 @@ sequenceDiagram
     participant P as Native passkey API
     A->>S: POST /api/v1/passkeys/authentication/options
     S-->>A: PasskeyOptionsResponse
-    alt Android
-        A->>P: Credential Manager get request
-        P-->>A: WebAuthn assertion
-    else iOS
-        A->>P: AuthenticationServices assertion request
-        P-->>A: WebAuthn assertion
-    end
+    A->>P: Request passkey
+    P-->>A: WebAuthn assertion
     A->>S: POST /api/v1/passkeys/authentication/verify (ceremony ID, assertion)
     S->>S: Verify WebAuthn response
     S-->>A: SessionResponse
 ```
 
 **Setup:** Both platforms require a public HTTPS RP domain and platform association. Android needs `/.well-known/assetlinks.json`, the package/signing fingerprint and matching Android origin. iOS needs `/.well-known/apple-app-site-association`, Associated Domains and the matching iOS origin. The local API may still use Caddy. Follow the [passkey setup](../README.md#passkey-sign-in-public-domain-required). Caddy does not replace public domain association.
+
+The native prompt uses Credential Manager on Android and AuthenticationServices on iOS.
 
 ### Android
 
@@ -153,14 +150,10 @@ Ktor issues a one-use nonce. Each native Google client requests an ID token boun
 sequenceDiagram
     participant A as Mobile app
     participant S as Ktor
-    participant G as Google sign-in API
+    participant G as Native Google SDK
     A->>S: POST /api/v1/providers/google/nonce
     S-->>A: NonceResponse
-    alt Android
-        A->>G: Credential Manager request with nonce
-    else iOS
-        A->>G: Google Sign-In request with nonce
-    end
+    A->>G: Request ID token with nonce
     G-->>A: Google ID token
     A->>S: POST /api/v1/providers/google/sign-in (idToken)
     S->>S: Verify signature, audience, issuer and nonce
@@ -168,6 +161,8 @@ sequenceDiagram
 ```
 
 **Setup:** Create Android, iOS and Web OAuth clients in the same Google project. Ktor’s accepted audience must match the Web client ID. Use the Android debug signing fingerprint and iOS bundle ID `dev.mobileidentitylab.ios` on their respective clients. See [Google setup](../README.md#google-sign-in).
+
+Android uses Credential Manager; iOS uses the Google Sign-In SDK.
 
 ### Android
 
@@ -279,24 +274,34 @@ No client secret belongs in either native app. Missing provider configuration di
 
 When MFA is required, primary sign-in returns a challenge without session tokens. The app asks the user’s authenticator for a TOTP code; Ktor issues tokens only after verification. Enrollment is confirmed with a code from the authenticator app.
 
+### MFA enrollment
+
 ```mermaid
 sequenceDiagram
     participant A as Mobile app
     participant S as Ktor
     participant T as Authenticator app
-    opt Enroll MFA while signed in
-        A->>S: POST /api/v1/mfa/enrollment (bearer token)
-        S-->>A: MfaSetupResponse (provisioning URI)
-        T-->>A: Current TOTP code
-        A->>S: POST /api/v1/mfa/enrollment/confirm (code, bearer token)
-        S-->>A: OperationResponse (MFA enabled)
-    end
-    A->>S: Primary sign-in request
-    S-->>A: SessionResponse (challengeId, no tokens)
+    A->>S: POST /api/v1/mfa/enrollment
+    S-->>A: Provisioning URI
+    A->>T: Add account from URI
     T-->>A: Current TOTP code
-    A->>S: POST /api/v1/mfa/verify (challengeId, code)
+    A->>S: POST /api/v1/mfa/enrollment/confirm
+    S-->>A: MFA enabled
+```
+
+### MFA sign-in
+
+```mermaid
+sequenceDiagram
+    participant A as Mobile app
+    participant S as Ktor
+    participant T as Authenticator app
+    A->>S: Primary sign-in request
+    S-->>A: MFA challenge without tokens
+    T-->>A: Current TOTP code
+    A->>S: POST /api/v1/mfa/verify
     S->>S: Check code, expiry and replay
-    S-->>A: Authenticated SessionResponse
+    S-->>A: Authenticated session
 ```
 
 ### Android
@@ -347,7 +352,7 @@ sequenceDiagram
     A->>S: POST /api/v1/account-recovery (email)
     S-->>A: OperationResponse (development code only locally)
     A->>S: POST /api/v1/account-recovery/complete (email, code, new password)
-    S->>S: Replace password hash; revoke sessions
+    S->>S: Replace password hash and revoke sessions
     S-->>A: OperationResponse
 ```
 
