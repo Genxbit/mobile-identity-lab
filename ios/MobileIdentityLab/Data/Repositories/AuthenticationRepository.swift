@@ -37,6 +37,26 @@ struct AuthenticationRepository {
         try await client.request(.post, path: "api/v1/passkeys/authentication/verify", body: JSONEncoder().encode(request))
     }
 
+    func googleNonce() async throws -> ProviderNonceResponse {
+        try await client.request(.post, path: "api/v1/providers/google/nonce")
+    }
+
+    func googleSignIn(idToken: String) async throws -> SessionResponse {
+        try await client.request(.post, path: "api/v1/providers/google/sign-in", body: JSONEncoder().encode(GoogleSignInRequest(idToken: idToken)))
+    }
+
+    func facebookSignIn(accessToken: String) async throws -> SessionResponse {
+        try await client.request(.post, path: "api/v1/providers/facebook/sign-in", body: JSONEncoder().encode(FacebookSignInRequest(accessToken: accessToken)))
+    }
+
+    func oidcNonce() async throws -> ProviderNonceResponse {
+        try await client.request(.post, path: "api/v1/providers/oidc/nonce")
+    }
+
+    func oidcSignIn(idToken: String) async throws -> SessionResponse {
+        try await client.request(.post, path: "api/v1/providers/oidc/sign-in", body: JSONEncoder().encode(OIDCSignInRequest(idToken: idToken)))
+    }
+
     func verify(token: String, code: String?) async throws -> String? {
         struct Verification: Encodable { let code: String? }
         struct Result: Decodable { let simulated: Bool; let demoCode: String? }

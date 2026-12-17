@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MobileIdentityLabApp: App {
+    @UIApplicationDelegateAdaptor(MobileIdentityAppDelegate.self) private var appDelegate
     @AppStorage("backend") private var address = "https://localhost:8443"
 
     var body: some Scene {

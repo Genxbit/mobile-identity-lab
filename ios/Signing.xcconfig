@@ -1,2 +1,10 @@
 PASSKEY_RP_ID = passkeys.example.test
+GOOGLE_IOS_CLIENT_ID =
+GOOGLE_SERVER_CLIENT_ID =
+GOOGLE_REVERSED_CLIENT_ID = unconfigured-google-scheme
+FACEBOOK_APP_ID = 0
+FACEBOOK_CLIENT_TOKEN =
+OIDC_ISSUER =
+OIDC_CLIENT_ID =
+OIDC_REDIRECT_URI = dev.mobileidentitylab.ios:/oauth2redirect
 #include? "Signing.local.xcconfig"

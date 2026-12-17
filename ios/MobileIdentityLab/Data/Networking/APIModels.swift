@@ -31,3 +31,12 @@ struct PasskeyVerificationRequest: Encodable {
     let ceremonyId: String
     let credentialJson: String
 }
+
+struct ProviderNonceResponse: Decodable {
+    let simulated: Bool
+    let nonce: String
+}
+
+struct GoogleSignInRequest: Encodable { let idToken: String }
+struct FacebookSignInRequest: Encodable { let accessToken: String }
+struct OIDCSignInRequest: Encodable { let idToken: String }

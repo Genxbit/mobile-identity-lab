@@ -11,9 +11,12 @@ struct IdentityRoot: View {
         self.save = save
         let mode = SwitchingTokenStore.Mode(rawValue: UserDefaults.standard.string(forKey: "tokenStorageMode") ?? "Keychain") ?? .keychain
         let passkeyRPID = Bundle.main.object(forInfoDictionaryKey: "PASSKEY_RP_ID") as? String ?? "passkeys.example.test"
+        let providerConfiguration = IdentityProviderConfiguration()
         _model = State(initialValue: IdentityViewModel(client: IdentityClient(backend: backend),
                                                        store: SwitchingTokenStore(backend: backend, mode: mode),
-                                                       passkeyRPID: passkeyRPID))
+                                                       passkeyRPID: passkeyRPID,
+                                                       providerConfiguration: providerConfiguration,
+                                                       federatedAuthenticator: NativeFederatedAuthenticator(configuration: providerConfiguration)))
     }
 
     var body: some View {
@@ -47,6 +50,7 @@ struct IdentityRoot: View {
                 Task { await model.restore() }
             }
         }
+        .onOpenURL { model.resumeProviderAuthorization(with: $0) }
         .onDisappear { model.refreshTimer(isActive: false) }
     }
 }

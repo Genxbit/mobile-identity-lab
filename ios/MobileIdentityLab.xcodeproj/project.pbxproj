@@ -16,6 +16,13 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXBuildFile section */
+		A10000000000000000000090 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000083 /* GoogleSignIn */; };
+		A10000000000000000000091 /* FacebookCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000084 /* FacebookCore */; };
+		A10000000000000000000092 /* FacebookLogin in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000085 /* FacebookLogin */; };
+		A10000000000000000000093 /* AppAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000086 /* AppAuth */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		A10000000000000000000030 /* MobileIdentityLab.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MobileIdentityLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000031 /* MobileIdentityLabTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MobileIdentityLabTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -34,6 +41,20 @@
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000000094 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000090 /* GoogleSignIn in Frameworks */,
+				A10000000000000000000091 /* FacebookCore in Frameworks */,
+				A10000000000000000000092 /* FacebookLogin in Frameworks */,
+				A10000000000000000000093 /* AppAuth in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		A10000000000000000000020 = {
@@ -63,6 +84,7 @@
 			buildConfigurationList = A10000000000000000000011 /* Build configuration list for PBXNativeTarget "MobileIdentityLab" */;
 			buildPhases = (
 				A10000000000000000000040 /* Sources */,
+				A10000000000000000000094 /* Frameworks */,
 				A10000000000000000000042 /* Resources */,
 			);
 			buildRules = (
@@ -73,6 +95,12 @@
 				A10000000000000000000022 /* MobileIdentityLab */,
 			);
 			name = MobileIdentityLab;
+			packageProductDependencies = (
+				A10000000000000000000083 /* GoogleSignIn */,
+				A10000000000000000000084 /* FacebookCore */,
+				A10000000000000000000085 /* FacebookLogin */,
+				A10000000000000000000086 /* AppAuth */,
+			);
 			productName = MobileIdentityLab;
 			productReference = A10000000000000000000030 /* MobileIdentityLab.app */;
 			productType = "com.apple.product-type.application";
@@ -122,6 +150,11 @@
 				Base,
 			);
 			mainGroup = A10000000000000000000020;
+			packageReferences = (
+				A10000000000000000000080 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				A10000000000000000000081 /* XCRemoteSwiftPackageReference "facebook-ios-sdk" */,
+				A10000000000000000000082 /* XCRemoteSwiftPackageReference "AppAuth-iOS" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000021 /* Products */;
 			projectDirPath = "";
@@ -210,8 +243,20 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = IdentityLab-Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Identity Lab";
+				INFOPLIST_KEY_FacebookAdvertiserIDCollectionEnabled = NO;
+				INFOPLIST_KEY_FacebookAppID = "$(FACEBOOK_APP_ID)";
+				INFOPLIST_KEY_FacebookAutoLogAppEventsEnabled = NO;
+				INFOPLIST_KEY_FacebookClientToken = "$(FACEBOOK_CLIENT_TOKEN)";
+				INFOPLIST_KEY_FacebookDisplayName = "Identity Lab";
+				INFOPLIST_KEY_GIDClientID = "$(GOOGLE_IOS_CLIENT_ID)";
+				INFOPLIST_KEY_GIDServerClientID = "$(GOOGLE_SERVER_CLIENT_ID)";
+				INFOPLIST_KEY_GOOGLE_REVERSED_CLIENT_ID = "$(GOOGLE_REVERSED_CLIENT_ID)";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to your development server on the local network.";
+				INFOPLIST_KEY_OIDC_CLIENT_ID = "$(OIDC_CLIENT_ID)";
+				INFOPLIST_KEY_OIDC_ISSUER = "$(OIDC_ISSUER)";
+				INFOPLIST_KEY_OIDC_REDIRECT_URI = "$(OIDC_REDIRECT_URI)";
 				INFOPLIST_KEY_PASSKEY_RP_ID = "$(PASSKEY_RP_ID)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -234,8 +279,20 @@
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = IdentityLab-Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Identity Lab";
+				INFOPLIST_KEY_FacebookAdvertiserIDCollectionEnabled = NO;
+				INFOPLIST_KEY_FacebookAppID = "$(FACEBOOK_APP_ID)";
+				INFOPLIST_KEY_FacebookAutoLogAppEventsEnabled = NO;
+				INFOPLIST_KEY_FacebookClientToken = "$(FACEBOOK_CLIENT_TOKEN)";
+				INFOPLIST_KEY_FacebookDisplayName = "Identity Lab";
+				INFOPLIST_KEY_GIDClientID = "$(GOOGLE_IOS_CLIENT_ID)";
+				INFOPLIST_KEY_GIDServerClientID = "$(GOOGLE_SERVER_CLIENT_ID)";
+				INFOPLIST_KEY_GOOGLE_REVERSED_CLIENT_ID = "$(GOOGLE_REVERSED_CLIENT_ID)";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to your development server on the local network.";
+				INFOPLIST_KEY_OIDC_CLIENT_ID = "$(OIDC_CLIENT_ID)";
+				INFOPLIST_KEY_OIDC_ISSUER = "$(OIDC_ISSUER)";
+				INFOPLIST_KEY_OIDC_REDIRECT_URI = "$(OIDC_REDIRECT_URI)";
 				INFOPLIST_KEY_PASSKEY_RP_ID = "$(PASSKEY_RP_ID)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -308,6 +365,56 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A10000000000000000000080 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.1.0;
+			};
+		};
+		A10000000000000000000081 /* XCRemoteSwiftPackageReference "facebook-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/meta/facebook-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 19.0.1;
+			};
+		};
+		A10000000000000000000082 /* XCRemoteSwiftPackageReference "AppAuth-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/openid/AppAuth-iOS.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000000000000000000083 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000080 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+		A10000000000000000000084 /* FacebookCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000081 /* XCRemoteSwiftPackageReference "facebook-ios-sdk" */;
+			productName = FacebookCore;
+		};
+		A10000000000000000000085 /* FacebookLogin */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000081 /* XCRemoteSwiftPackageReference "facebook-ios-sdk" */;
+			productName = FacebookLogin;
+		};
+		A10000000000000000000086 /* AppAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000082 /* XCRemoteSwiftPackageReference "AppAuth-iOS" */;
+			productName = AppAuth;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A10000000000000000000001 /* Project object */;
 }

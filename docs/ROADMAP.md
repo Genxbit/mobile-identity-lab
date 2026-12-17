@@ -111,6 +111,8 @@ Keep configuration local and disable unconfigured methods without simulated fall
 
 **Demo completion** requires all planned journeys, clear simulation labels, accessible loading, error and cancellation states, passing builds and focused tests. Update the iOS setup guide, project state and feature matrix. Record simulator and device results separately from any live provider or domain checks still pending.
 
+**Status: Implemented; provider setup and live validation pending.** iOS uses Google Sign-In with a Ktor-issued nonce, Meta Login with access-token-only support, and AppAuth OIDC authorization code with PKCE, state and nonce. Provider values come from ignored `ios/Signing.local.xcconfig`; unconfigured methods stay disabled. Facebook Limited Login is explicitly unsupported by the current Ktor contract. Automated client tests cover nonce ordering, typed exchanges and rejection of simulated nonces. No provider apps, accounts or external services were registered or provisioned.
+
 ## Completion criteria for a real feature
 
 - Stub is replaced without silent fallback; UI reports real versus simulated behavior accurately.

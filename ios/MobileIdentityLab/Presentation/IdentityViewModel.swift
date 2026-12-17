@@ -3,11 +3,12 @@ import Observation
 
 @MainActor @Observable
 final class IdentityViewModel {
-    enum Action { case restore, register, login, verify, code, profile, refresh, logout, recovery, mfa, lab, passkeyRegistration, passkeyAuthentication }
+    enum Action: Equatable { case restore, register, login, verify, code, profile, refresh, logout, recovery, mfa, lab, passkeyRegistration, passkeyAuthentication, googleSignIn, facebookSignIn, oidcSignIn }
     enum RefreshStrategy: String, CaseIterable { case manual = "Manual", reactive = "Reactive", proactive = "Proactive" }
 
     let auth: AuthenticationRepository
     let passkeys: PasskeyUseCase
+    let federatedSignIn: FederatedSignInUseCase
     let session: SessionUseCase
     let profiles: ProfileRepository
     let accounts: AccountRepository
@@ -19,6 +20,9 @@ final class IdentityViewModel {
     var profile: Profile?
     var accountEmail: String?
     let passkeyConfigured: Bool
+    let googleConfigured: Bool
+    let facebookConfigured: Bool
+    let oidcConfigured: Bool
     var busy: Action?
     var errorMessage: String?
     var emailScreen = false
@@ -38,14 +42,21 @@ final class IdentityViewModel {
     private var active = false
 
     init(client: IdentityClient, store: any TokenStore, passkeyRPID: String = "passkeys.example.test",
-         passkeyAuthenticator: (any PasskeyAuthenticator)? = nil) {
+         passkeyAuthenticator: (any PasskeyAuthenticator)? = nil,
+         providerConfiguration: IdentityProviderConfiguration = IdentityProviderConfiguration(),
+         federatedAuthenticator: (any FederatedAuthenticator)? = nil) {
         let authentication = AuthenticationRepository(client: client)
         auth = authentication
         passkeys = PasskeyUseCase(
             repository: authentication,
             authenticator: passkeyAuthenticator ?? AuthenticationServicesPasskeyAuthenticator(relyingPartyID: passkeyRPID)
         )
+        let providerAuthenticator = federatedAuthenticator ?? NativeFederatedAuthenticator(configuration: providerConfiguration)
+        federatedSignIn = FederatedSignInUseCase(repository: authentication, authenticator: providerAuthenticator)
         passkeyConfigured = !passkeyRPID.isEmpty && passkeyRPID != "passkeys.example.test"
+        googleConfigured = providerConfiguration.googleEnabled
+        facebookConfigured = providerConfiguration.facebookEnabled
+        oidcConfigured = providerConfiguration.oidcEnabled
         session = SessionUseCase(repository: SessionRepository(client: client), store: store)
         profiles = ProfileRepository(client: client)
         accounts = AccountRepository(client: client)
@@ -94,6 +105,21 @@ final class IdentityViewModel {
         scheduleProactiveRefresh()
     }
 
+    private func acceptSignIn(_ response: SessionResponse, email: String?) throws {
+        if response.requiresMfa == true || response.sessionStatus == "mfa_pending" {
+            guard !response.simulated, !response.authenticated,
+                  let id = response.challengeId, !id.isEmpty else { throw APIError.invalidResponse }
+            try clearSession()
+            emailScreen = false
+            methodChooserPresented = false
+            accountEmail = email
+            mfaChallengeId = id
+            record("Authenticator challenge required")
+            return
+        }
+        try finishSignIn(response, email: email)
+    }
+
     func signIn(email: String, password: String, register: Bool) async {
         await perform(register ? .register : .login) {
             guard state == .signedOut else { return }
@@ -102,16 +128,7 @@ final class IdentityViewModel {
             let response = register
                 ? try await auth.register(email: address, password: password)
                 : try await auth.login(email: address, password: password)
-            if response.requiresMfa == true || response.sessionStatus == "mfa_pending" {
-                guard !response.simulated, !response.authenticated,
-                      let id = response.challengeId, !id.isEmpty else { throw APIError.invalidResponse }
-                try clearSession()
-                accountEmail = address
-                mfaChallengeId = id
-                record("Authenticator challenge required")
-                return
-            }
-            try finishSignIn(response, email: address)
+            try acceptSignIn(response, email: address)
             record(register ? "Test account created" : "Email sign-in completed")
         }
     }
@@ -120,9 +137,26 @@ final class IdentityViewModel {
         await perform(.passkeyAuthentication) {
             guard state == .signedOut, passkeyConfigured else { throw PasskeyAuthenticatorError.invalidOptions }
             let response = try await passkeys.authenticate()
-            try finishSignIn(response, email: nil)
+            try acceptSignIn(response, email: nil)
             record("Passkey sign-in completed")
         }
+    }
+
+    func signInWithGoogle() async { await signInWithProvider(.googleSignIn, name: "Google") { try await federatedSignIn.signInWithGoogle() } }
+    func signInWithFacebook() async { await signInWithProvider(.facebookSignIn, name: "Facebook") { try await federatedSignIn.signInWithFacebook() } }
+    func signInWithOIDC() async { await signInWithProvider(.oidcSignIn, name: "OIDC") { try await federatedSignIn.signInWithOIDC() } }
+
+    private func signInWithProvider(_ action: Action, name: String, operation: () async throws -> SessionResponse) async {
+        await perform(action) {
+            guard state == .signedOut else { return }
+            let response = try await operation()
+            try acceptSignIn(response, email: nil)
+            record("\(name) sign-in completed")
+        }
+    }
+
+    func resumeProviderAuthorization(with url: URL) {
+        federatedSignIn.resumeAuthorization(with: url)
     }
 
     func registerPasskey() async {
@@ -376,6 +410,7 @@ final class IdentityViewModel {
             case .login: errorMessage = String(localized: "Check your email and password and make sure the account is verified.")
             case .passkeyAuthentication: errorMessage = String(localized: "Passkey sign-in could not be verified. Try again or choose another sign-in method.")
             case .passkeyRegistration: errorMessage = String(localized: "Your session expired. Sign in again before adding a passkey.")
+            case .googleSignIn, .facebookSignIn, .oidcSignIn: errorMessage = String(localized: "The provider could not verify sign-in. Check its setup and try again.")
             case .mfa where mfaChallengeId != nil:
                 errorMessage = String(localized: "Check the authenticator code. If the challenge expired, cancel and sign in again.")
             default: errorMessage = String(localized: "Refresh your session and try again.")
@@ -387,6 +422,14 @@ final class IdentityViewModel {
                 errorMessage = String(localized: "Passkey request expired or could not be verified. Start again.")
             default: errorMessage = String(localized: "Check the code. If it expired, sign out and create a new test account.")
             }
+        } catch APIError.http(503) where [.googleSignIn, .facebookSignIn, .oidcSignIn].contains(action) {
+            errorMessage = String(localized: "Provider setup is incomplete or temporarily unavailable. Check the app and server configuration.")
+        } catch FederatedAuthenticatorError.unsupportedFacebookToken {
+            errorMessage = String(localized: "Facebook returned a Limited Login token that this lab server does not support yet. Choose another sign-in method.")
+        } catch FederatedAuthenticatorError.notConfigured {
+            errorMessage = String(localized: "This sign-in method is not configured. Check the local provider setup.")
+        } catch is FederatedAuthenticatorError {
+            errorMessage = String(localized: "The provider could not complete sign-in. Try again or choose another method.")
         } catch is PasskeyAuthenticatorError {
             errorMessage = String(localized: "Passkey setup is incomplete. Check the RP domain and its app association.")
         } catch is URLError {

@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-**Phases 2–9 are complete for their documented scope.** Phase 9 adds only a simulated age-assurance scenario; no provider is selected and no age decision is made. The Android Compose app and Ktor backend provide local email/session flows, Credential Manager passkeys, Google Sign-In, Facebook Login, external OIDC authorization-code flow with PKCE, account recovery, and server-enforced TOTP MFA. Google, Meta and OIDC applications still need operator-supplied configuration; they were not registered or provisioned for this project, and live provider login remains unverified. A live Credential Manager passkey ceremony also remains unverified because Digital Asset Links and an accepting credential provider are not configured. These constraints apply to both physical devices and emulators where relevant. Accounts, MFA secrets, sessions and credentials disappear on server restart. Email delivery/change remain simulated. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
+**Phases 2–13 are implemented for their documented scope.** Phase 9 adds only a simulated age-assurance scenario; no provider is selected and no age decision is made. Android and iOS clients support local email/session flows, native passkeys, Google Sign-In, Facebook Login and external OIDC authorization-code flow with PKCE, plus account recovery and server-enforced TOTP MFA. Provider apps and OIDC issuer still need operator-supplied configuration; none were registered or provisioned for this project, and live provider login remains unverified. iOS Facebook Limited Login tokens are not accepted by the current Ktor contract. A live passkey ceremony also remains unverified because the required public app/domain association and compatible credential provider are not configured. Accounts, MFA secrets, sessions and credentials disappear on server restart. Email delivery/change remain simulated. See the [roadmap](ROADMAP.md) and [feature matrix](FEATURE_MATRIX.md).
 
 ## Phase 2 delivered
 
@@ -57,11 +57,9 @@ The iOS client now has native Home, Explore and Session tabs. Explore includes T
 
 ## Phase 12 delivered
 
-The iOS client now supports native passkey registration for verified signed-in accounts and discoverable passkey sign-in through AuthenticationServices. Ktor verifies the resulting WebAuthn responses and accepts a separately configured exact iOS RP web origin alongside the Android origin. iOS option/response mapping and server origin acceptance/rejection tests are in place. The entitlement and local RP-domain configuration are included. Public AASA hosting and a live iPhone ceremony remain unverified; no domain file was published or external resource provisioned.
+The iOS client supports native passkey registration for verified signed-in accounts and discoverable passkey sign-in through AuthenticationServices. Ktor verifies the resulting WebAuthn responses and accepts a separately configured exact iOS RP web origin alongside the Android origin. iOS option/response mapping and server origin acceptance/rejection tests are in place. The entitlement and local RP-domain configuration are included. Public AASA hosting and a live iPhone ceremony remain unverified; no domain file was published or external resource provisioned.
 
-## Next phase
-
-[Phase 13](ROADMAP.md#phase-13--federated-sign-in-and-ios-demo-completion) covers iOS Google, Facebook and external OIDC. Check token types, nonce and audience compatibility before integrating provider SDKs.
+**Phase 13 delivered:** iOS Google Sign-In obtains a nonce-bound ID token, Facebook Login exchanges an access token, and AppAuth performs external OIDC Authorization Code + PKCE with state and nonce. Provider configuration is read from the ignored `ios/Signing.local.xcconfig`; missing values disable the choices. Facebook Limited Login is reported as unsupported because Ktor accepts access tokens only. Automated client checks cover nonce ordering, typed token exchange and rejection of simulated nonces. Provider/issuer setup and live validation remain pending; no external resources were provisioned.
 
 ## Related documents
 

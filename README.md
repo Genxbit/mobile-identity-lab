@@ -21,6 +21,7 @@ More screens and artwork are in the [design reference](docs/design/phase-3-andro
 ## What’s implemented
 
 - Android: Kotlin, Jetpack Compose, Credential Manager, Google and Facebook SDKs, AppAuth, and token-storage experiments.
+- iOS: SwiftUI, AuthenticationServices passkeys, Google Sign-In, Meta Login, AppAuth OIDC, Keychain sessions and refresh experiments.
 - Server: Ktor email/password, WebAuthn passkeys, provider-token validation, OIDC token validation, sessions, MFA, and recovery.
 - Email delivery, email changes, and age assurance are simulated. Provider sign-in and live passkey setup need your own configuration.
 - Accounts and sessions are in memory and reset when the server restarts.
@@ -163,7 +164,7 @@ A pending registration can resume on the same backend while the session and code
 
 ### Optional sign-in setup
 
-Email/password works without provider accounts. The provider setup below configures the Android integrations; live iOS federated sign-in is a later phase. Google, Facebook, OIDC, and live passkeys need external setup; their buttons stay unavailable until configured. Keep all values local and never commit secrets. The Facebook app secret belongs only in the server environment.
+Email/password works without provider accounts. The provider setup below covers Android and iOS. Google, Facebook, OIDC, and live passkeys need your own provider/domain configuration; their buttons stay unavailable until configured. Keep client settings in local ignored files and never commit secrets. The Facebook app secret belongs only in the server environment. No provider accounts or external resources are created by this project.
 
 <details>
 <summary>Google, Facebook, and OIDC configuration</summary>
@@ -185,6 +186,16 @@ Android — add to `$HOME/.gradle/gradle.properties`:
 ```properties
 googleServerClientId=YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com
 ```
+
+iOS — in `ios/Signing.local.xcconfig`, set the iOS client ID, web/server client ID and reversed iOS client ID from the same Google project:
+
+```xcconfig
+GOOGLE_IOS_CLIENT_ID = YOUR_IOS_CLIENT_ID.apps.googleusercontent.com
+GOOGLE_SERVER_CLIENT_ID = YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.YOUR_IOS_CLIENT_ID
+```
+
+The reversed ID is the iOS OAuth client ID with its dot-separated parts reversed. The iOS app checks that they match before enabling Google. Add the iOS bundle ID `dev.mobileidentitylab.ios` in the Google iOS OAuth client. The SDK uses the registered reversed ID URL scheme; Ktor validates the token audience against the web client ID.
 
 Ktor — set before starting the server:
 
@@ -209,6 +220,15 @@ facebookAppId=YOUR_FACEBOOK_APP_ID
 facebookClientToken=YOUR_FACEBOOK_CLIENT_TOKEN
 ```
 
+iOS — add the Meta app ID and client token to `ios/Signing.local.xcconfig`:
+
+```xcconfig
+FACEBOOK_APP_ID = YOUR_FACEBOOK_APP_ID
+FACEBOOK_CLIENT_TOKEN = YOUR_FACEBOOK_CLIENT_TOKEN
+```
+
+Add the iOS bundle ID `dev.mobileidentitylab.ios` as an iOS platform in the Meta app and keep it in development mode for testing. The app requests only `public_profile`. It accepts a Meta access token; Limited Login may return an authentication token, which the current Ktor API does not support and the app reports without fallback. Do not put the Meta app secret in the client.
+
 Ktor — set before starting the server:
 
 ```sh
@@ -228,6 +248,16 @@ oidcIssuer=https://YOUR_AUTHORIZATION_SERVER
 oidcClientId=YOUR_NATIVE_APP_CLIENT_ID
 oidcRedirectUri=dev.mobileidentitylab:/oauth2redirect
 ```
+
+iOS — add issuer and public native client settings to `ios/Signing.local.xcconfig` and register the exact redirect URI at the issuer:
+
+```xcconfig
+OIDC_ISSUER = https://YOUR_AUTHORIZATION_SERVER
+OIDC_CLIENT_ID = YOUR_NATIVE_APP_CLIENT_ID
+OIDC_REDIRECT_URI = dev.mobileidentitylab.ios:/oauth2redirect
+```
+
+Configure the same iOS issuer and client ID for Ktor below. The iOS flow uses the system browser, PKCE S256, state and the API-issued nonce; Ktor remains a relying party and does not host authorization endpoints. Do not use a client secret in the app.
 
 Ktor — set before starting the server:
 
