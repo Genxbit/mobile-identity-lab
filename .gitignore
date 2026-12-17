@@ -49,3 +49,6 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 *.xcresult/
+
+# Local Apple development signing
+ios/Signing.local.xcconfig
