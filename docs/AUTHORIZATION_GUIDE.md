@@ -1,275 +1,357 @@
 # Authorization flows at a glance
 
-Compact guide to implemented mobile/Ktor flows. Snippets show the request and response; routine error handling is omitted. Never log passwords or tokens.
+Short guide to the Android, iOS and Ktor flows. Each section shows the shared server exchange once, followed by small client examples. Snippets omit routine UI and error handling; types match the app repositories. Never log passwords, tokens, authorization codes, passkey assertions, or MFA/recovery codes.
 
-## Phase 4 — Email and password
+## Email and password
 
-Ktor hashes passwords with Argon2id and creates a local session. Email verification is simulated; its code does not prove mailbox access.
+Ktor hashes passwords with Argon2id and keeps accounts and sessions in memory. Registration starts with a restricted session until email verification. Email delivery is simulated: a development code is shown in the app and does not prove mailbox access.
 
-**Setup:** Run Ktor. For a Pixel, use the Caddy HTTPS setup. Set `APP_ENV=development` to receive the simulated verification code.
+**Setup:** Run the backend with `APP_ENV=development` to receive the test code. For a device, use the HTTPS setup in the [README](../README.md#run-locally).
 
 ```mermaid
 sequenceDiagram
-    participant A as Android app
-    participant S as Ktor server
+    participant A as Mobile app
+    participant S as Ktor
     A->>S: POST /api/v1/auth/register (email, password)
-    S->>S: Hash password and create account/session
-    S-->>A: Session + simulated verification code
-    A->>S: POST /api/v1/auth/email/verify (code)
-    S-->>A: Account marked verified
+    S->>S: Hash password; create restricted session
+    S-->>A: SessionResponse + development code
+    A->>S: POST /api/v1/auth/email/verify (code, bearer token)
+    S-->>A: OperationResponse; account verified
 ```
 
-The repository returns a session response; in development it also carries the simulated verification code. Verification returns an operation response:
+### Android
 
 ```kotlin
-val created: SessionResponse = authenticationRepository.register(CredentialsRequest(email, password))
-val verified: OperationResponse = authenticationRepository.verifyEmail(EmailVerificationRequest(created.demoCode))
+val created: SessionResponse = authenticationRepository.register(
+    CredentialsRequest(email, password)
+)
+val verified: OperationResponse = accountRepository.verifyEmail(
+    EmailVerificationRequest(created.demoCode)
+)
+val session: SessionResponse = authenticationRepository.login(
+    CredentialsRequest(email, password)
+)
 ```
 
-Login uses `POST /api/v1/auth/login` and returns session state and tokens after checking the password hash. This is a local learning service, not production identity infrastructure.
+### iOS
 
-```kotlin
-val session: SessionResponse = authenticationRepository.login(CredentialsRequest(email, password))
+```swift
+let created: SessionResponse = try await auth.register(email: email, password: password)
+guard let token = created.accessToken else { throw APIError.invalidResponse }
+let code = try await auth.verify(token: token, code: nil) // development-only code
+_ = try await auth.verify(token: token, code: code)
+let session: SessionResponse = try await auth.login(email: email, password: password)
 ```
 
-## Phase 5 — Session tokens (after sign-in)
+## Sessions and token storage
 
-This phase adds session storage and refresh, not a sign-in method. Refresh rotates the refresh token; the old one is rejected.
-
-**Setup:** No provider account or manual Keystore setup. Choose a storage mode and sign in. For encrypted DataStore, the app creates an AES key in Android Keystore and stores AES-GCM ciphertext. Server sessions disappear when Ktor restarts.
+Refresh returns a new access token and, when rotation is enabled, a new refresh token. Clients replace the pair together. Server sessions are in memory and disappear when Ktor restarts.
 
 ```mermaid
 sequenceDiagram
-    participant A as Android app
-    participant S as Ktor server
+    participant A as Mobile app
+    participant S as Ktor
     A->>S: POST /api/v1/session/refresh (refresh token)
     S->>S: Validate and rotate refresh token
-    S-->>A: New access and refresh tokens
-    A->>A: Replace locally stored tokens
+    S-->>A: SessionResponse with new token pair
+    A->>A: Replace locally stored token pair
 ```
+
+### Android
 
 ```kotlin
-val rotated: SessionResponse = sessionRepository.refreshSession(
-    RefreshSessionRequest(refreshToken = currentRefreshToken)
+val refresh = checkNotNull(tokenStorage.refreshToken())
+val response: SessionResponse = sessionRepository.refreshSession(
+    RefreshSessionRequest(refreshToken = refresh)
 )
-tokenStorage.save(rotated.accessToken, rotated.refreshToken, storageMode)
+sessionManager.acceptSession(response, tokenStorage.selectedMode())
 ```
 
-The three modes are in-memory, plain DataStore, and Keystore-encrypted DataStore. Keystore protects stored bytes, not a compromised running app.
-
-In encrypted mode, `key()` reads or creates a non-exportable AES key in Android Keystore. AES-GCM encrypts the token pair; DataStore receives the IV and ciphertext, never the key or plaintext tokens:
+Storage choices are memory, plain Preferences DataStore, or AES-GCM DataStore encryption with an Android Keystore key. Keystore protects stored bytes, not a compromised running app.
 
 ```kotlin
 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-cipher.init(Cipher.ENCRYPT_MODE, key()) // key() uses AndroidKeyStore
+cipher.init(Cipher.ENCRYPT_MODE, key()) // key() reads/creates an Android Keystore key
 val encrypted = cipher.doFinal(tokenPair.toByteArray(Charsets.UTF_8))
-val stored = ByteBuffer.allocate(4 + cipher.iv.size + encrypted.size)
-    .putInt(cipher.iv.size).put(cipher.iv).put(encrypted).array()
-preferences[TOKEN_PAIR] = Base64.encodeToString(stored, Base64.NO_WRAP)
 ```
 
-The app needs the IV to decrypt later. See [AndroidTokenStorage.kt](../android/app/src/main/java/dev/mobileidentitylab/data/session/AndroidTokenStorage.kt) for the complete implementation.
+See [AndroidTokenStorage.kt](../android/app/src/main/java/dev/mobileidentitylab/data/session/AndroidTokenStorage.kt) for IV handling and persistence.
 
-## Phase 6 — Passkeys
+### iOS
 
-Register a passkey for a verified signed-in account; authentication can discover it. Ktor verifies the WebAuthn response.
+```swift
+let state: SessionState = try await session.refresh(rotate: rotateRefreshToken)
+let tokens: Tokens = try session.tokens()
+```
 
-**Setup:** A public HTTPS RP domain must serve `/.well-known/assetlinks.json` for package `dev.mobileidentitylab` and the installed signing certificate. Configure matching RP ID and Android origin in the app/server, and use a provider that accepts the app build. Caddy does not replace this association. See [Android prerequisites](https://developer.android.com/identity/credential-manager/prerequisites) and [passkey setup](../README.md#live-passkey-setup).
+The session use case stores the refreshed pair through `KeychainStore`. Keychain items are scoped to the HTTPS backend and use `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`; iOS does not add a separate AES layer.
+
+```swift
+let store = KeychainStore(backend: backend)
+try store.write(tokens) // Security framework Keychain item
+```
+
+See [KeychainStore.swift](../ios/MobileIdentityLab/Data/Storage/KeychainStore.swift). Logout clears the local pair and requests server revocation.
+
+## Passkeys
+
+Both clients use the same WebAuthn options and verification endpoints. The native API creates or returns a credential; Ktor and Yubico verify the challenge, origin, RP ID, and signature. Registration requires a verified signed-in account; authentication can discover a passkey.
 
 ```mermaid
 sequenceDiagram
-    participant A as Android app
-    participant S as Ktor server
-    participant C as Credential Manager
+    participant A as Mobile app
+    participant S as Ktor
+    participant P as Native passkey API
     A->>S: POST /api/v1/passkeys/authentication/options
-    S-->>A: WebAuthn challenge and options
-    A->>C: Request a passkey
-    C-->>A: WebAuthn assertion
-    A->>S: POST /api/v1/passkeys/authentication/verify (assertion)
-    S->>S: Verify challenge, origin, RP and signature
-    S-->>A: Lab session
-```
-
-The client requests options, passes them to Credential Manager, then sends its assertion to Ktor. The response is a `SessionResponse`:
-
-```kotlin
-val options = repository.getPasskeyAuthenticationOptions()
-val credential = CredentialManager.create(activity).getCredential(
-    activity, GetCredentialRequest(listOf(GetPublicKeyCredentialOption(options.optionsJson)))
-).credential as? PublicKeyCredential ?: error("No passkey assertion returned")
-val session: SessionResponse = repository.verifyPasskeyAuthentication(
-    PasskeyVerificationRequest(options.ceremonyId, credential.authenticationResponseJson)
-)
-```
-
-For registration, the client requests registration options, then sends Credential Manager's response to Ktor and receives an operation response:
-
-```kotlin
-val options = repository.getPasskeyRegistrationOptions()
-val result = CredentialManager.create(activity).createCredential(
-    activity, CreatePublicKeyCredentialRequest(options.optionsJson)
-) as CreatePublicKeyCredentialResponse
-val registered: OperationResponse = repository.verifyPasskeyRegistration(
-    PasskeyVerificationRequest(options.ceremonyId, result.registrationResponseJson)
-)
-```
-
-Implementation is complete; live device setup remains outstanding.
-
-### iOS native passkeys
-
-The SwiftUI app uses AuthenticationServices to create a platform passkey for a verified signed-in account or request a discoverable assertion. It sends the WebAuthn response to Ktor; Yubico verifies it and returns a session after sign-in.
-
-**Setup:** Use the same public RP domain as Android. Host `/.well-known/apple-app-site-association` with the signed app's application identifier, set `PASSKEY_RP_ID` in the ignored `ios/Signing.local.xcconfig`, and configure Ktor's matching `WEBAUTHN_RP_ID` and `WEBAUTHN_IOS_ORIGIN=https://<RP-domain>`. The API can remain local behind Caddy. See [iOS passkey setup](../README.md#ios).
-
-```mermaid
-sequenceDiagram
-    participant A as iOS app
-    participant S as Ktor server
-    participant AS as AuthenticationServices
-    A->>S: POST /api/v1/passkeys/authentication/options
-    S-->>A: WebAuthn challenge and options
-    A->>AS: Request discoverable passkey
-    AS-->>A: WebAuthn assertion
-    A->>S: POST /api/v1/passkeys/authentication/verify (assertion)
-    S->>S: Verify challenge, origin, RP and signature
+    S-->>A: PasskeyOptionsResponse
+    alt Android
+        A->>P: Credential Manager get request
+        P-->>A: WebAuthn assertion
+    else iOS
+        A->>P: AuthenticationServices assertion request
+        P-->>A: WebAuthn assertion
+    end
+    A->>S: POST /api/v1/passkeys/authentication/verify (ceremony ID, assertion)
+    S->>S: Verify WebAuthn response
     S-->>A: SessionResponse
 ```
 
-The client sends the server options to AuthenticationServices, then posts its credential response and ceremony ID. Ktor returns a session response:
+**Setup:** Both platforms require a public HTTPS RP domain and platform association. Android needs `/.well-known/assetlinks.json`, the package/signing fingerprint and matching Android origin. iOS needs `/.well-known/apple-app-site-association`, Associated Domains and the matching iOS origin. The local API may still use Caddy. Follow the [passkey setup](../README.md#passkey-sign-in-public-domain-required). Caddy does not replace public domain association.
 
-```swift
-let session = try await passkeyUseCase.authenticate()
-try sessionUseCase.accept(session)
-```
-
-Registration follows the same options → native request → verification sequence and requires an authenticated, verified account. The platform adapter has no simulated fallback. A public app association and live iPhone ceremony remain unverified.
-
-## Phase 7 — Federated sign-in
-
-### Google
-
-Ktor issues a one-use nonce. Credential Manager returns a Google ID token bound to it; Ktor validates it before issuing a lab session.
-
-**Setup:** Create a Google Auth Platform project and OAuth clients. Set the web/server client ID as `googleServerClientId` in local Gradle properties and `GOOGLE_OIDC_CLIENT_ID` for Ktor. Configure the Android package/signing identity and test-user consent settings. See [Google setup](https://developer.android.com/identity/sign-in/credential-manager-siwg).
-
-```mermaid
-sequenceDiagram
-    participant A as Android app
-    participant S as Ktor server
-    participant G as Google / Credential Manager
-    A->>S: POST /api/v1/providers/google/nonce
-    S-->>A: One-use nonce
-    A->>G: Request Google ID token using nonce
-    G-->>A: Google ID token
-    A->>S: POST /api/v1/providers/google/sign-in (ID token)
-    S->>G: Validate token and claims
-    S-->>A: Lab session
-```
-
-The client first obtains the nonce from Ktor, then asks Credential Manager for a Google ID token. The production adapter also checks configuration and the returned credential type; this short excerpt omits that handling:
+### Android
 
 ```kotlin
-val nonce = checkNotNull(repository.createGoogleNonce().nonce)
-val option = GetGoogleIdOption.Builder()
-    .setServerClientId(BuildConfig.GOOGLE_SERVER_CLIENT_ID).setNonce(nonce)
-    .setFilterByAuthorizedAccounts(false).build()
-val credential = CredentialManager.create(activity).getCredential(
-    activity, GetCredentialRequest.Builder().addCredentialOption(option).build()
-).credential as? CustomCredential ?: error("No Google credential returned")
-check(credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
-val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-val session: SessionResponse = repository.signInWithGoogle(GoogleSignInRequest(idToken))
+val options = authenticationRepository.getPasskeyAuthenticationOptions()
+val assertion = passkeyAuthenticator.get(activity, options.optionsJson) // Credential Manager
+val session: SessionResponse = authenticationRepository.verifyPasskeyAuthentication(
+    PasskeyVerificationRequest(options.ceremonyId, assertion)
+)
+
+val registration = authenticationRepository.getPasskeyRegistrationOptions()
+val attestation = passkeyAuthenticator.create(activity, registration.optionsJson)
+val registered: OperationResponse = authenticationRepository.verifyPasskeyRegistration(
+    PasskeyVerificationRequest(registration.ceremonyId, attestation)
+)
 ```
 
-### Facebook
+The use cases pass server options to Credential Manager and submit its response plus the ceremony ID to Ktor.
 
-Meta SDK requests `public_profile`; Ktor checks the access token against the configured Meta app. Facebook email is not requested.
+### iOS
 
-**Setup:** Create a Meta developer app with Facebook Login for Android. Set package `dev.mobileidentitylab`, activity `dev.mobileidentitylab.MainActivity`, and debug key hash. Put App ID/client token in local Gradle properties; App ID/secret/Graph API version in the server environment. Keep development mode on and add a tester. Keep the app secret server-side. See [Meta Android setup](https://developers.facebook.com/docs/facebook-login/android/) and [development roles](https://developers.facebook.com/docs/apps/managing-development-cycle).
+```swift
+let response: SessionResponse = try await passkeys.authenticate()
+try await passkeys.register(token: session.tokens().access)
+```
+
+The adapter uses AuthenticationServices. The view model handles an MFA challenge in the authentication response before storing tokens. Public associations and live device ceremonies remain unverified.
+
+## Google Sign-In
+
+Ktor issues a one-use nonce. Each native Google client requests an ID token bound to it; Ktor validates the token and nonce before issuing a lab session.
 
 ```mermaid
 sequenceDiagram
-    participant A as Android app
-    participant M as Meta SDK
-    participant S as Ktor server
-    A->>M: Start Facebook Login
-    M-->>A: Facebook access token
-    A->>S: POST /api/v1/providers/facebook/sign-in (access token)
-    S->>M: Check token and app identity
-    S-->>A: Lab session
+    participant A as Mobile app
+    participant S as Ktor
+    participant G as Google sign-in API
+    A->>S: POST /api/v1/providers/google/nonce
+    S-->>A: NonceResponse
+    alt Android
+        A->>G: Credential Manager request with nonce
+    else iOS
+        A->>G: Google Sign-In request with nonce
+    end
+    G-->>A: Google ID token
+    A->>S: POST /api/v1/providers/google/sign-in (idToken)
+    S->>S: Verify signature, audience, issuer and nonce
+    S-->>A: SessionResponse
 ```
 
-The provider adapter receives an access token from the Meta SDK; the repository request returns the lab session:
+**Setup:** Create Android, iOS and Web OAuth clients in the same Google project. Ktor’s accepted audience must match the Web client ID. Use the Android debug signing fingerprint and iOS bundle ID `dev.mobileidentitylab.ios` on their respective clients. See [Google setup](../README.md#google-sign-in).
+
+### Android
+
+```kotlin
+val nonce = checkNotNull(authenticationRepository.createGoogleNonce().nonce)
+val idToken = googleCredentialProvider.getIdToken(activity, nonce)
+val session: SessionResponse = authenticationRepository.signInWithGoogle(
+    GoogleSignInRequest(idToken)
+)
+```
+
+The use case passes the nonce into `GetGoogleIdOption` and posts the returned ID token to `POST /api/v1/providers/google/sign-in`.
+
+### iOS
+
+```swift
+// FederatedSignInUseCase requests the nonce and invokes GoogleSignIn.
+let session: SessionResponse = try await federatedSignIn.signInWithGoogle()
+```
+
+The iOS setup needs the iOS client ID, Web/server client ID and reversed iOS client ID in ignored `ios/Signing.local.xcconfig`.
+
+## Facebook Login
+
+The native Meta SDK returns an access token; Ktor checks it against the configured Meta app. The lab requests only `public_profile`, not Facebook email.
+
+```mermaid
+sequenceDiagram
+    participant A as Mobile app
+    participant M as Meta Login SDK
+    participant S as Ktor
+    A->>M: Start native Facebook Login
+    M-->>A: Access token
+    A->>S: POST /api/v1/providers/facebook/sign-in (accessToken)
+    S->>M: Validate token and app identity
+    S-->>A: SessionResponse
+```
+
+**Setup:** Configure the Android package/signing key and iOS bundle ID in your Meta app. Put the client token in local client config; keep the Meta app secret on the server only. See [Facebook setup](../README.md#facebook-login).
+
+### Android
 
 ```kotlin
 val accessToken = facebookCredentialProvider.getAccessToken(activity)
-val session: SessionResponse = repository.signInWithFacebook(FacebookSignInRequest(accessToken))
+val session: SessionResponse = authenticationRepository.signInWithFacebook(
+    FacebookSignInRequest(accessToken)
+)
 ```
 
-### External OIDC with PKCE
+The use case obtains an access token from the Meta Login SDK and sends it to the typed Ktor endpoint.
 
-AppAuth uses the system browser and external OIDC issuer for discovery, state, PKCE, and code exchange. Ktor validates the ID token and issues a lab session; it is not an authorization server.
+### iOS
 
-**Setup:** Register a public native client at an OIDC issuer with Authorization Code + PKCE and redirect `dev.mobileidentitylab:/oauth2redirect`. Set issuer/client ID/redirect URI in local Gradle properties and matching issuer/client ID for Ktor.
+```swift
+let session: SessionResponse = try await federatedSignIn.signInWithFacebook()
+```
+
+The iOS app requests only `public_profile`. If Meta returns a Limited Login authentication token instead of an access token, the app reports it as unsupported; it does not send it to Ktor or fall back to a stub.
+
+## External OIDC with PKCE
+
+The external issuer handles user authorization. AppAuth performs discovery, system-browser authorization, state validation, PKCE S256 and code exchange. The client sends the resulting ID token to Ktor. Ktor is the relying party; it is not an authorization server.
 
 ```mermaid
 sequenceDiagram
-    participant A as Android app
+    participant A as Mobile app
+    participant S as Ktor
     participant B as System browser
     participant I as OIDC issuer
-    participant S as Ktor API
     A->>S: POST /api/v1/providers/oidc/nonce
-    S-->>A: One-use nonce
-    A->>B: Authorization request + PKCE challenge + state
+    S-->>A: NonceResponse
+    A->>B: Authorization request (nonce, state, PKCE challenge)
     B->>I: User authorizes
     I-->>B: Authorization code
-    B-->>A: Redirect with code and state
-    A->>I: Exchange code + PKCE verifier
+    B-->>A: Redirect (code, state)
+    A->>I: Token request (code, PKCE verifier)
     I-->>A: ID token
-    A->>S: POST /api/v1/providers/oidc/sign-in (ID token)
-    S->>S: Validate issuer, audience, signature, nonce
-    S-->>A: Lab session
+    A->>S: POST /api/v1/providers/oidc/sign-in (idToken)
+    S->>S: Verify issuer, audience, signature and nonce
+    S-->>A: SessionResponse
 ```
 
-After AppAuth completes the browser and token exchange, the client sends the returned ID token to Ktor and receives a session response:
+**Setup:** Register a public native client with the external issuer and use the exact platform redirect URI. Android uses `dev.mobileidentitylab:/oauth2redirect`; iOS uses `dev.mobileidentitylab.ios:/oauth2redirect`. Configure the matching issuer and client ID for Ktor. See [OIDC setup](../README.md#external-oidc-with-pkce).
+
+### Android
 
 ```kotlin
-val idToken = appAuthResult.idToken // Result from the AppAuth callback
-val session: SessionResponse = authenticationRepository.signInWithOidc(OidcSignInRequest(idToken))
+val nonce = checkNotNull(authenticationRepository.createOidcNonce().nonce)
+oidcLauncher.launch(
+    Intent(context, OidcAuthorizationActivity::class.java)
+        .putExtra(OidcAuthorizationActivity.EXTRA_NONCE, nonce)
+)
+// In the activity-result callback, after AppAuth returns an ID token:
+val session: SessionResponse = authenticationRepository.signInWithOidc(
+    OidcSignInRequest(idToken)
+)
 ```
 
-Configure provider apps yourself; live sign-in is unverified. Missing configuration fails closed, with no stub fallback.
+### iOS
 
-## Phase 8 — Authenticator MFA and recovery
+```swift
+// FederatedSignInUseCase runs discovery, AppAuth browser/PKCE, then token exchange.
+let session: SessionResponse = try await federatedSignIn.signInWithOIDC()
+```
 
-MFA is a second step. If required, primary sign-in returns a challenge without tokens. Ktor issues the session only after a valid TOTP code.
+No client secret belongs in either native app. Missing provider configuration disables the option; sign-in never silently uses a simulated response.
 
-**Setup:** No provider account needed. Sign in, enroll, and scan the QR code with a TOTP authenticator app. MFA/recovery state is in memory. Set `APP_ENV=development` to receive the simulated recovery code.
+## MFA and account recovery
+
+When MFA is required, primary sign-in returns a challenge without session tokens. The app asks the user’s authenticator for a TOTP code; Ktor issues tokens only after verification. Enrollment is confirmed with a code from the authenticator app.
 
 ```mermaid
 sequenceDiagram
-    participant A as Android app
-    participant S as Ktor server
+    participant A as Mobile app
+    participant S as Ktor
     participant T as Authenticator app
-    A->>S: Sign in with primary method
-    S-->>A: MFA challenge (no session tokens)
+    opt Enroll MFA while signed in
+        A->>S: POST /api/v1/mfa/enrollment (bearer token)
+        S-->>A: MfaSetupResponse (provisioning URI)
+        T-->>A: Current TOTP code
+        A->>S: POST /api/v1/mfa/enrollment/confirm (code, bearer token)
+        S-->>A: OperationResponse (MFA enabled)
+    end
+    A->>S: Primary sign-in request
+    S-->>A: SessionResponse (challengeId, no tokens)
     T-->>A: Current TOTP code
-    A->>S: POST /api/v1/mfa/verify (challenge ID, code)
-    S->>S: Verify code, expiry and replay status
-    S-->>A: Session tokens
+    A->>S: POST /api/v1/mfa/verify (challengeId, code)
+    S->>S: Check code, expiry and replay
+    S-->>A: Authenticated SessionResponse
 ```
+
+### Android
 
 ```kotlin
-val firstStep: SessionResponse = authenticationRepository.login(CredentialsRequest(email, password))
+val firstStep: SessionResponse = authenticationRepository.login(
+    CredentialsRequest(email, password)
+)
 val session = if (firstStep.requiresMfa) {
     accountRepository.verifyMfa(
-        MfaVerificationRequest(checkNotNull(firstStep.challengeId), code)
+        MfaVerificationRequest(checkNotNull(firstStep.challengeId), challengeCode)
     )
 } else firstStep
+sessionManager.acceptSession(session, tokenStorage.selectedMode())
+val setup: MfaSetupResponse = accountRepository.enrollMfa()
+val enabled: OperationResponse = accountRepository.confirmMfaEnrollment(
+    MfaEnrollmentConfirmationRequest(enrollmentCode)
+)
 ```
 
-Enrollment requires a signed-in session and code confirmation. Recovery uses a one-time code to replace the password and revoke sessions; delivery is simulated and does not prove mailbox access.
+The enrollment response contains the one-time setup URI; confirm it with a current code from the authenticator app.
+
+### iOS
+
+```swift
+let completed: SessionResponse = try await mfa.verify(
+    challengeId: challengeId,
+    code: challengeCode
+)
+try session.accept(completed)
+let setup: OperationResponse = try await mfa.enroll(token: session.tokens().access)
+let enabled: OperationResponse = try await mfa.confirm(
+    code: enrollmentCode,
+    token: session.tokens().access
+)
+```
+
+The enrollment response contains a one-time provisioning URI. Keep it and the authenticator codes private.
+
+### Password recovery
+
+Recovery codes are shown only in local development and do not prove mailbox access. Successful recovery changes the local test password and revokes sessions.
+
+```mermaid
+sequenceDiagram
+    participant A as Mobile app
+    participant S as Ktor
+    A->>S: POST /api/v1/account-recovery (email)
+    S-->>A: OperationResponse (development code only locally)
+    A->>S: POST /api/v1/account-recovery/complete (email, code, new password)
+    S->>S: Replace password hash; revoke sessions
+    S-->>A: OperationResponse
+```
+
+#### Android
 
 ```kotlin
 val started: OperationResponse = accountRepository.startAccountRecovery(EmailRequest(email))
@@ -278,14 +360,17 @@ val completed: OperationResponse = accountRepository.completeAccountRecovery(
 )
 ```
 
-## Phase 9 — Age-assurance scenario
+#### iOS
 
-**Setup:** None; no provider is selected. The scenario is only acknowledged and does not verify age or change access. Email change is also simulated.
-
-```kotlin
-val result: OperationResponse = accountRepository.simulateAgeAssuranceScenario(
-    AgeAssuranceScenarioRequest("adult")
+```swift
+let started: OperationResponse = try await accounts.startRecovery(email)
+let completed: OperationResponse = try await accounts.completeRecovery(
+    email: email, code: recoveryCode, password: newPassword
 )
 ```
 
-The API contract is in [OpenAPI](api/openapi.yaml); current implementation status and prerequisites are in the [feature matrix](FEATURE_MATRIX.md).
+## Simulated identity features
+
+Email change and age assurance are API demonstrations only. Email change does not update the account identity; age assurance does not verify age or affect access. See the [feature matrix](FEATURE_MATRIX.md) for status and limitations.
+
+The platform-independent endpoint definitions are in [OpenAPI](api/openapi.yaml); setup instructions are grouped by enabler in the [README](../README.md#optional-sign-in-setup).
