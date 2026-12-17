@@ -17,6 +17,26 @@ struct AuthenticationRepository {
         try await client.request(.post, path: "api/v1/auth/login", body: JSONEncoder().encode(Credentials(email: email, password: password)))
     }
 
+    func passkeyRegistrationOptions(token: String) async throws -> PasskeyOptionsResponse {
+        try await client.request(.post, path: "api/v1/passkeys/registration/options", token: token)
+    }
+
+    func verifyPasskeyRegistration(_ request: PasskeyVerificationRequest, token: String) async throws {
+        let response: OperationResponse = try await client.request(
+            .post, path: "api/v1/passkeys/registration/verify",
+            body: JSONEncoder().encode(request), token: token
+        )
+        guard !response.simulated else { throw APIError.invalidResponse }
+    }
+
+    func passkeyAuthenticationOptions() async throws -> PasskeyOptionsResponse {
+        try await client.request(.post, path: "api/v1/passkeys/authentication/options")
+    }
+
+    func verifyPasskeyAuthentication(_ request: PasskeyVerificationRequest) async throws -> SessionResponse {
+        try await client.request(.post, path: "api/v1/passkeys/authentication/verify", body: JSONEncoder().encode(request))
+    }
+
     func verify(token: String, code: String?) async throws -> String? {
         struct Verification: Encodable { let code: String? }
         struct Result: Decodable { let simulated: Bool; let demoCode: String? }

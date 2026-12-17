@@ -20,3 +20,14 @@ struct OperationResponse: Decodable {
     let mfaEnabled: Bool?
     let capabilities: [String: String]?
 }
+
+struct PasskeyOptionsResponse: Decodable {
+    let simulated: Bool
+    let ceremonyId: String
+    let optionsJson: String
+}
+
+struct PasskeyVerificationRequest: Encodable {
+    let ceremonyId: String
+    let credentialJson: String
+}

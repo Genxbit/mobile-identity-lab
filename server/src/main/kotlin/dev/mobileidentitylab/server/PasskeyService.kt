@@ -32,11 +32,12 @@ data class PasskeyOptionsResult(val simulated: Boolean = false, val message: Str
 data class PasskeyVerificationRequest(val ceremonyId: String? = null, val credentialJson: String? = null)
 data class PasskeyOperationResult(val simulated: Boolean = false, val message: String, val userId: String)
 
-/** In-memory WebAuthn ceremonies and public credential records; all cryptographic checks use Yubico's library. */
+/** In-memory WebAuthn ceremonies and public credential records; Yubico verifies Android and configured iOS origins. */
 class InMemoryPasskeyService(
     private val emailIdentity: EmailIdentityService,
     rpId: String = System.getenv("WEBAUTHN_RP_ID") ?: "passkeys.example.test",
     androidOrigin: String = System.getenv("WEBAUTHN_ANDROID_ORIGIN") ?: "android:apk-key-hash:CONFIGURE_DEBUG_CERTIFICATE_HASH",
+    iosOrigin: String? = System.getenv("WEBAUTHN_IOS_ORIGIN"),
     private val clock: Clock = Clock.systemUTC(),
     private val ceremonyTtlSeconds: Long = 180L,
 ) : PasskeyService {
@@ -47,17 +48,22 @@ class InMemoryPasskeyService(
     private val validRpId = rpId.matches(RP_ID_PATTERN)
     private val configuredRpId = rpId.takeIf { validRpId } ?: DEFAULT_RP_ID
     private val credentials = InMemoryCredentialRepository()
+    private val validAndroidOrigin = androidOrigin.matches(ANDROID_ORIGIN_PATTERN)
+    private val validIosOrigin = validRpId && iosOrigin == "https://$configuredRpId"
+    private val acceptedOrigins = buildSet {
+        if (validAndroidOrigin) add(androidOrigin)
+        if (validIosOrigin) add(checkNotNull(iosOrigin))
+    }
     private val relyingParty = RelyingParty.builder()
         .identity(RelyingPartyIdentity.builder().id(configuredRpId).name("Mobile Identity Lab").build())
         .credentialRepository(credentials)
-        .origins(setOf(androidOrigin))
+        .origins(acceptedOrigins.ifEmpty { setOf(androidOrigin) })
         .allowOriginPort(false)
         .allowOriginSubdomain(false)
         .allowUntrustedAttestation(true)
         .validateSignatureCounter(true)
         .build()
-    private val configurationReady = validRpId && rpId != DEFAULT_RP_ID &&
-        androidOrigin.matches(Regex("^android:apk-key-hash:[A-Za-z0-9_-]{43}$"))
+    private val configurationReady = validRpId && rpId != DEFAULT_RP_ID && acceptedOrigins.isNotEmpty()
     private val registrations = ConcurrentHashMap<String, Registration>()
     private val authentications = ConcurrentHashMap<String, Authentication>()
 
@@ -161,7 +167,7 @@ class InMemoryPasskeyService(
     }
     private fun requireConfiguration() {
         if (!configurationReady) throw IdentityOperationRequestException(
-            "Passkey setup is incomplete; configure WEBAUTHN_RP_ID and WEBAUTHN_ANDROID_ORIGIN",
+            "Passkey setup is incomplete; configure WEBAUTHN_RP_ID and at least one platform origin",
             HttpStatusCode.ServiceUnavailable.value,
         )
     }
@@ -193,6 +199,7 @@ class InMemoryPasskeyService(
     private companion object {
         const val DEFAULT_RP_ID = "passkeys.example.test"
         val RP_ID_PATTERN = Regex("^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$")
+        val ANDROID_ORIGIN_PATTERN = Regex("^android:apk-key-hash:[A-Za-z0-9_-]{43}$")
         fun randomId() = java.util.UUID.randomUUID().toString()
     }
 }

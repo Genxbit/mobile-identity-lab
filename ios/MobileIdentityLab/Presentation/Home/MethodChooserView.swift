@@ -3,13 +3,15 @@ import SwiftUI
 struct MethodChooserView: View {
     @Bindable var model: IdentityViewModel
     @State private var selected = "Email"
-    private let methods = [
-        ("Email", "envelope", "Available"),
-        ("Passkey", "key", "Later phase"),
-        ("Google", "person.crop.circle", "Later phase"),
-        ("Facebook", "person.2", "Later phase"),
-        ("OIDC", "point.3.connected.trianglepath.dotted", "Not configured")
-    ]
+    private var methods: [(String, String, String)] {
+        [
+            ("Email", "envelope", "Available"),
+            ("Passkey", "key", model.passkeyConfigured ? "Available" : "Domain setup required"),
+            ("Google", "person.crop.circle", "Later phase"),
+            ("Facebook", "person.2", "Later phase"),
+            ("OIDC", "point.3.connected.trianglepath.dotted", "Not configured")
+        ]
+    }
 
     var body: some View {
         JourneyPage {
@@ -34,8 +36,16 @@ struct MethodChooserView: View {
                     .buttonStyle(.plain).disabled(status != "Available")
                 }
             }
-            Button("Continue") { model.emailScreen = true }
-                .primaryAction().disabled(selected != "Email" || model.busy != nil)
+            Button("Continue") {
+                if selected == "Email" {
+                    model.emailScreen = true
+                } else if selected == "Passkey" {
+                    Task { await model.signInWithPasskey() }
+                }
+            }
+            .primaryAction().disabled(
+                model.busy != nil || (selected == "Email" ? false : selected == "Passkey" ? !model.passkeyConfigured : true)
+            )
         }
         .navigationBarTitleDisplayMode(.inline)
     }

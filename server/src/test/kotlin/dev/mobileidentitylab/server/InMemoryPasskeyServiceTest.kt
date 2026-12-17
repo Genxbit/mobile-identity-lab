@@ -96,6 +96,50 @@ class InMemoryPasskeyServiceTest {
     }
 
     @Test
+    fun `configured iOS web origin is accepted while an unconfigured origin is rejected`() {
+        val accounts = InMemoryEmailIdentityService(exposeVerificationCode = true)
+        val account = verifyEmail(accounts, accounts.register(CredentialRequest("one@example.test", PASSWORD)))
+        val iosOrigin = "https://example.test"
+        val passkeys = InMemoryPasskeyService(
+            emailIdentity = accounts,
+            rpId = "example.test",
+            androidOrigin = "android:apk-key-hash:${"A".repeat(43)}",
+            iosOrigin = iosOrigin,
+        )
+        val registration = passkeys.registrationOptions(account.accessToken)
+        val authenticator = SyntheticPasskeyClient.fromRegistrationOptions(registration.optionsJson)
+        passkeys.verifyRegistration(
+            account.accessToken,
+            PasskeyVerificationRequest(
+                registration.ceremonyId,
+                authenticator.registrationResponse(registration.optionsJson, "example.test", iosOrigin),
+            ),
+        )
+        val authentication = passkeys.authenticationOptions()
+        val session = passkeys.verifyAuthentication(
+            PasskeyVerificationRequest(
+                authentication.ceremonyId,
+                authenticator.assertionResponse(authentication.optionsJson, "example.test", iosOrigin),
+            ),
+        )
+        assertTrue(session.authenticated)
+
+        val androidOnly = service(accounts)
+        val rejectedRegistration = androidOnly.registrationOptions(account.accessToken)
+        val rejectedAuthenticator = SyntheticPasskeyClient.fromRegistrationOptions(rejectedRegistration.optionsJson)
+        val rejected = assertFailsWith<IdentityOperationRequestException> {
+            androidOnly.verifyRegistration(
+                account.accessToken,
+                PasskeyVerificationRequest(
+                    rejectedRegistration.ceremonyId,
+                    rejectedAuthenticator.registrationResponse(rejectedRegistration.optionsJson, "example.test", iosOrigin),
+                ),
+            )
+        }
+        assertEquals(400, rejected.statusCode)
+    }
+
+    @Test
     fun `verifier rejects mismatched origin relying party and assertion signature`() {
         val accounts = InMemoryEmailIdentityService(exposeVerificationCode = true)
         val account = verifyEmail(accounts, accounts.register(CredentialRequest("one@example.test", PASSWORD)))

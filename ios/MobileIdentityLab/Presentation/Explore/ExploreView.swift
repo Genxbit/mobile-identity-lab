@@ -8,7 +8,7 @@ struct ExploreView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Explore").font(.largeTitle.bold()).padding(.top, 8)
-                    journey("Set up a passkey", icon: "key", destination: PasskeyJourneyView())
+                    journey("Set up a passkey", icon: "key", destination: PasskeyJourneyView(model: model))
                     journey("Protect an account", icon: "shield", destination: ProtectAccountView(model: model))
                     journey("Recover access", icon: "arrow.clockwise", destination: RecoveryView(model: model))
                     journey("Manage your email", icon: "envelope", destination: EmailChangeView(model: model))

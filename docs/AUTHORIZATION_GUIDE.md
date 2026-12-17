@@ -1,6 +1,6 @@
 # Authorization flows at a glance
 
-Compact guide to implemented Android/Ktor flows. Snippets show the request and response; routine error handling is omitted. Never log passwords or tokens.
+Compact guide to implemented mobile/Ktor flows. Snippets show the request and response; routine error handling is omitted. Never log passwords or tokens.
 
 ## Phase 4 — Email and password
 
@@ -115,6 +115,35 @@ val registered: OperationResponse = repository.verifyPasskeyRegistration(
 ```
 
 Implementation is complete; live device setup remains outstanding.
+
+### iOS native passkeys
+
+The SwiftUI app uses AuthenticationServices to create a platform passkey for a verified signed-in account or request a discoverable assertion. It sends the WebAuthn response to Ktor; Yubico verifies it and returns a session after sign-in.
+
+**Setup:** Use the same public RP domain as Android. Host `/.well-known/apple-app-site-association` with the signed app's application identifier, set `PASSKEY_RP_ID` in the ignored `ios/Signing.local.xcconfig`, and configure Ktor's matching `WEBAUTHN_RP_ID` and `WEBAUTHN_IOS_ORIGIN=https://<RP-domain>`. The API can remain local behind Caddy. See [iOS passkey setup](../README.md#ios).
+
+```mermaid
+sequenceDiagram
+    participant A as iOS app
+    participant S as Ktor server
+    participant AS as AuthenticationServices
+    A->>S: POST /api/v1/passkeys/authentication/options
+    S-->>A: WebAuthn challenge and options
+    A->>AS: Request discoverable passkey
+    AS-->>A: WebAuthn assertion
+    A->>S: POST /api/v1/passkeys/authentication/verify (assertion)
+    S->>S: Verify challenge, origin, RP and signature
+    S-->>A: SessionResponse
+```
+
+The client sends the server options to AuthenticationServices, then posts its credential response and ceremony ID. Ktor returns a session response:
+
+```swift
+let session = try await passkeyUseCase.authenticate()
+try sessionUseCase.accept(session)
+```
+
+Registration follows the same options → native request → verification sequence and requires an authenticated, verified account. The platform adapter has no simulated fallback. A public app association and live iPhone ceremony remain unverified.
 
 ## Phase 7 — Federated sign-in
 

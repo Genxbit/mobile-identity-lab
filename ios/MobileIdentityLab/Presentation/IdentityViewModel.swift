@@ -3,10 +3,11 @@ import Observation
 
 @MainActor @Observable
 final class IdentityViewModel {
-    enum Action { case restore, register, login, verify, code, profile, refresh, logout, recovery, mfa, lab }
+    enum Action { case restore, register, login, verify, code, profile, refresh, logout, recovery, mfa, lab, passkeyRegistration, passkeyAuthentication }
     enum RefreshStrategy: String, CaseIterable { case manual = "Manual", reactive = "Reactive", proactive = "Proactive" }
 
     let auth: AuthenticationRepository
+    let passkeys: PasskeyUseCase
     let session: SessionUseCase
     let profiles: ProfileRepository
     let accounts: AccountRepository
@@ -17,6 +18,7 @@ final class IdentityViewModel {
     var demoCode: String?
     var profile: Profile?
     var accountEmail: String?
+    let passkeyConfigured: Bool
     var busy: Action?
     var errorMessage: String?
     var emailScreen = false
@@ -35,8 +37,15 @@ final class IdentityViewModel {
     private var proactiveTask: Task<Void, Never>?
     private var active = false
 
-    init(client: IdentityClient, store: any TokenStore) {
-        auth = AuthenticationRepository(client: client)
+    init(client: IdentityClient, store: any TokenStore, passkeyRPID: String = "passkeys.example.test",
+         passkeyAuthenticator: (any PasskeyAuthenticator)? = nil) {
+        let authentication = AuthenticationRepository(client: client)
+        auth = authentication
+        passkeys = PasskeyUseCase(
+            repository: authentication,
+            authenticator: passkeyAuthenticator ?? AuthenticationServicesPasskeyAuthenticator(relyingPartyID: passkeyRPID)
+        )
+        passkeyConfigured = !passkeyRPID.isEmpty && passkeyRPID != "passkeys.example.test"
         session = SessionUseCase(repository: SessionRepository(client: client), store: store)
         profiles = ProfileRepository(client: client)
         accounts = AccountRepository(client: client)
@@ -104,6 +113,23 @@ final class IdentityViewModel {
             }
             try finishSignIn(response, email: address)
             record(register ? "Test account created" : "Email sign-in completed")
+        }
+    }
+
+    func signInWithPasskey() async {
+        await perform(.passkeyAuthentication) {
+            guard state == .signedOut, passkeyConfigured else { throw PasskeyAuthenticatorError.invalidOptions }
+            let response = try await passkeys.authenticate()
+            try finishSignIn(response, email: nil)
+            record("Passkey sign-in completed")
+        }
+    }
+
+    func registerPasskey() async {
+        await perform(.passkeyRegistration) {
+            guard state == .signedIn, passkeyConfigured else { throw PasskeyAuthenticatorError.invalidOptions }
+            try await passkeys.register(token: session.tokens().access)
+            record("Passkey registered")
         }
     }
 
@@ -348,14 +374,21 @@ final class IdentityViewModel {
         } catch APIError.http(401) {
             switch action {
             case .login: errorMessage = String(localized: "Check your email and password and make sure the account is verified.")
+            case .passkeyAuthentication: errorMessage = String(localized: "Passkey sign-in could not be verified. Try again or choose another sign-in method.")
+            case .passkeyRegistration: errorMessage = String(localized: "Your session expired. Sign in again before adding a passkey.")
             case .mfa where mfaChallengeId != nil:
                 errorMessage = String(localized: "Check the authenticator code. If the challenge expired, cancel and sign in again.")
             default: errorMessage = String(localized: "Refresh your session and try again.")
             }
         } catch APIError.http(400) {
-            errorMessage = action == .register
-                ? String(localized: "Check the email address and use a password of 15–128 characters.")
-                : String(localized: "Check the code. If it expired, sign out and create a new test account.")
+            switch action {
+            case .register: errorMessage = String(localized: "Check the email address and use a password of 15–128 characters.")
+            case .passkeyAuthentication, .passkeyRegistration:
+                errorMessage = String(localized: "Passkey request expired or could not be verified. Start again.")
+            default: errorMessage = String(localized: "Check the code. If it expired, sign out and create a new test account.")
+            }
+        } catch is PasskeyAuthenticatorError {
+            errorMessage = String(localized: "Passkey setup is incomplete. Check the RP domain and its app association.")
         } catch is URLError {
             errorMessage = String(localized: "Check the backend address, server and HTTPS certificate.")
         } catch {

@@ -246,13 +246,15 @@ Sign-in fails closed when provider settings are missing; it never falls back to 
 
 </details>
 
-#### Android passkey sign-in (requires public domain setup)
+### Passkey sign-in (public domain required)
 
-Live passkey setup requires the same RP domain in the public domain association, Android app, and Ktor server. The API can remain local behind Caddy. If you do not control a public HTTPS domain, skip live passkey testing.
+Passkeys need a public HTTPS domain for app association. The iOS app and Android app use the same RP domain; the API can remain local behind Caddy. You must control the public domain to test real passkeys.
+
+#### Android
 
 First complete the local setup above once. It creates the Android debug signing key; you will rebuild the app with the RP domain in step 2.
 
-#### 1. Publish the domain association
+##### 1. Publish the domain association
 
 Use a domain you control with public HTTPS. Host `https://<RP-domain>/.well-known/assetlinks.json` there. It must return HTTP 200 and `Content-Type: application/json` without a redirect. The file associates the domain with the Android package and signing certificate:
 
@@ -275,11 +277,11 @@ The JSON must contain the installed app's colon-separated SHA-256 certificate fi
 keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android
 ```
 
-#### 2. Configure Android
+##### 2. Configure Android
 
 Build with `-PpasskeyRpId=<RP-domain>`, using the same domain as step 1. Gradle sets the app's `asset_statements` manifest resource to reference `https://<RP-domain>/.well-known/assetlinks.json`. Append this property to the Android install command above and reinstall the app.
 
-#### 3. Configure Ktor
+##### 3. Configure Ktor
 
 Set `WEBAUTHN_RP_ID` to the same RP domain. Generate the Base64URL SHA-256 hash below and prefix its output with `android:apk-key-hash:` to form `WEBAUTHN_ANDROID_ORIGIN`. This server origin uses a different format than the colon-separated fingerprint in `assetlinks.json`.
 
@@ -297,9 +299,44 @@ export WEBAUTHN_ANDROID_ORIGIN='android:apk-key-hash:REPLACE_WITH_COMMAND_OUTPUT
 APP_ENV=development ./gradlew :server:run
 ```
 
-#### 4. Register and use a passkey
+##### 4. Register and use a passkey
 
 After setup, create and verify an email test account, sign in, and register a passkey. Registration requires an authenticated account. A credential provider must accept the installed app build. Google Password Manager app/site sharing requires Play publication; other providers may differ. The domain and provider requirements also apply to emulators. See [Android passkey prerequisites](https://developer.android.com/identity/credential-manager/prerequisites).
+
+#### iOS
+
+1. **Publish the Apple association file.** On the same public HTTPS RP domain, host `/.well-known/apple-app-site-association` with no extension or redirect. Return JSON with the app’s Apple application identifier prefix and bundle ID:
+
+   ```json
+   {
+     "webcredentials": {
+       "apps": ["YOUR_APP_IDENTIFIER_PREFIX.dev.mobileidentitylab.ios"]
+     }
+   }
+   ```
+
+   Replace the sample identifier with the App ID used for signing. The file must be publicly reachable over HTTPS.
+
+2. **Configure the app locally.** In the ignored `ios/Signing.local.xcconfig`, set your signing team and the RP domain (hostname only):
+
+   ```xcconfig
+   DEVELOPMENT_TEAM = YOUR_TEAM_ID
+   PASSKEY_RP_ID = your-rp-domain.example
+   ```
+
+   The project adds the `webcredentials` Associated Domains entitlement using this RP ID. Rebuild and install the app with your team.
+
+3. **Configure Ktor.** Set the same RP ID and its exact HTTPS origin. The iOS origin is the RP web origin, unlike Android’s APK-key hash:
+
+   ```sh
+   export WEBAUTHN_RP_ID='your-rp-domain.example'
+   export WEBAUTHN_IOS_ORIGIN="https://${WEBAUTHN_RP_ID}"
+   APP_ENV=development ./gradlew :server:run
+   ```
+
+   If testing Android too, also configure `WEBAUTHN_ANDROID_ORIGIN` as shown above.
+
+4. **Try the journeys.** Verify an email test account, then open **Explore → Set up a passkey** and create one. Sign out, choose **Passkey** on Home, and continue to test discoverable sign-in. The iOS app uses AuthenticationServices; Ktor verifies the credential. The public association domain is separate from the local API URL. See [Apple’s passkey setup](https://developer.apple.com/documentation/authenticationservices/connecting-to-a-service-with-passkeys).
 
 ## Learn and verify
 

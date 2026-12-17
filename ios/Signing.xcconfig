@@ -1,1 +1,2 @@
+PASSKEY_RP_ID = passkeys.example.test
 #include? "Signing.local.xcconfig"

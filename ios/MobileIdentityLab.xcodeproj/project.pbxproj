@@ -204,6 +204,7 @@
 			baseConfigurationReference = A10000000000000000000070 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MobileIdentityLab/MobileIdentityLab.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				ENABLE_PREVIEWS = YES;
@@ -211,6 +212,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Identity Lab";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to your development server on the local network.";
+				INFOPLIST_KEY_PASSKEY_RP_ID = "$(PASSKEY_RP_ID)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -228,11 +230,13 @@
 			baseConfigurationReference = A10000000000000000000070 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MobileIdentityLab/MobileIdentityLab.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Identity Lab";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to your development server on the local network.";
+				INFOPLIST_KEY_PASSKEY_RP_ID = "$(PASSKEY_RP_ID)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;

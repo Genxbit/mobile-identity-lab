@@ -10,8 +10,10 @@ struct IdentityRoot: View {
     init(backend: Backend, save: @escaping (Backend) -> Void) {
         self.save = save
         let mode = SwitchingTokenStore.Mode(rawValue: UserDefaults.standard.string(forKey: "tokenStorageMode") ?? "Keychain") ?? .keychain
+        let passkeyRPID = Bundle.main.object(forInfoDictionaryKey: "PASSKEY_RP_ID") as? String ?? "passkeys.example.test"
         _model = State(initialValue: IdentityViewModel(client: IdentityClient(backend: backend),
-                                                       store: SwitchingTokenStore(backend: backend, mode: mode)))
+                                                       store: SwitchingTokenStore(backend: backend, mode: mode),
+                                                       passkeyRPID: passkeyRPID))
     }
 
     var body: some View {

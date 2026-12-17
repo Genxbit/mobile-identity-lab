@@ -325,7 +325,7 @@ components:
             required: [ceremonyId, credentialJson]
             properties:
               ceremonyId: {type: string}
-              credentialJson: {type: string, description: Credential Manager WebAuthn response JSON, verified by the server library.}
+              credentialJson: {type: string, description: WebAuthn response JSON produced by the configured native authenticator and verified by the server library.}
     GoogleSignInRequest:
       required: true
       content:
@@ -540,7 +540,7 @@ components:
           required: [ceremonyId, optionsJson]
           properties:
             ceremonyId: {type: string}
-            optionsJson: {type: string, description: Yubico WebAuthn options serialized for Android Credential Manager.}
+            optionsJson: {type: string, description: Yubico WebAuthn options JSON consumed by the native platform authenticator.}
     ProfileResponse:
       allOf:
         - {$ref: '#/components/schemas/IdentityApiResult'}

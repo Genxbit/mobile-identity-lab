@@ -55,9 +55,13 @@ The [SwiftUI client setup and journey](../README.md#ios) covers local HTTPS, ema
 
 The iOS client now has native Home, Explore and Session tabs. Explore includes TOTP setup, password recovery, simulated email change and age scenarios. Home handles MFA challenges. Developer tools show backend feature status and sanitized activity. Session includes in-memory or Keychain storage, manual/reactive/proactive refresh, rotation choice, clear-local versus server logout and capability-gated development controls. Provider and passkey actions remain deferred. The simulator build and all 15 iOS tests passed on iPhone 17 Simulator with local Ktor, including recovery, refresh rotation, a protected-profile request and logout. Physical-device, VoiceOver and authenticator enrollment checks remain pending.
 
+## Phase 12 delivered
+
+The iOS client now supports native passkey registration for verified signed-in accounts and discoverable passkey sign-in through AuthenticationServices. Ktor verifies the resulting WebAuthn responses and accepts a separately configured exact iOS RP web origin alongside the Android origin. iOS option/response mapping and server origin acceptance/rejection tests are in place. The entitlement and local RP-domain configuration are included. Public AASA hosting and a live iPhone ceremony remain unverified; no domain file was published or external resource provisioned.
+
 ## Next phase
 
-[Phase 12](ROADMAP.md#phase-12--native-ios-passkeys) adds AuthenticationServices passkeys and iOS origin support. Ktor currently accepts only an Android passkey origin. Check iOS provider token types, nonces and audiences before Phase 13 integrations.
+[Phase 13](ROADMAP.md#phase-13--federated-sign-in-and-ios-demo-completion) covers iOS Google, Facebook and external OIDC. Check token types, nonce and audience compatibility before integrating provider SDKs.
 
 ## Related documents
 

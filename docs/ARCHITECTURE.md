@@ -47,7 +47,9 @@ Add repositories as authentication, session, account, profile and developer tool
 
 Keep session state in one place. Distinguish pending email verification (a restricted session) from pending MFA (no tokens). Store token pairs in Keychain by default, with an in-memory option in Phase 11. Bind credentials to the configured backend. On a backend change, discard old in-flight results and prevent credentials from crossing hosts. Serialize refresh and replace rotated tokens together.
 
-The app recreates the view model and repositories when the backend changes. Keychain stores the token pair in a single device-only item per HTTPS origin. Refresh runs during restoration or on demand. Native adapters for passkeys and provider sign-in are planned in Phases 12–13. Ktor verifies credentials and decides whether MFA is required. See the [roadmap](ROADMAP.md) for origin and token compatibility checks.
+The app recreates the view model and repositories when the backend changes. Keychain stores the token pair in a single device-only item per HTTPS origin. Refresh runs during restoration or on demand. The native passkey adapter is implemented in Phase 12; provider sign-in adapters remain planned for Phase 13. Ktor verifies credentials and decides whether MFA is required. See the [roadmap](ROADMAP.md) for origin and token compatibility checks.
+
+Phase 12 adds an `AuthenticationServices` adapter behind the authentication repository/use-case path. It converts the existing Yubico WebAuthn options into native registration/assertion requests and sends the resulting WebAuthn response JSON back to Ktor. Ktor accepts the configured iOS RP web origin independently from Android's APK-key origin; both use the same RP ID and Yubico verification. iOS app association uses the `webcredentials` Associated Domains entitlement and a public AASA file. Keep the RP domain configurable in local signing settings; the API may remain on local HTTPS.
 
 ## Backend
 

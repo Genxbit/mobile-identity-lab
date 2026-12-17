@@ -93,8 +93,11 @@ Across Phases 10–13, reuse the [Android journeys and artwork](design/phase-3-a
 ## Phase 12 — Native iOS passkeys
 
 - Use AuthenticationServices for verified-account registration and discoverable sign-in. Map the existing WebAuthn options and results at the adapter boundary. Keep verification in Ktor with Yubico.
-- Extend Ktor’s Android-only origin configuration to accept the exact configured iOS HTTPS origin independently. Test each platform alone and together, including rejection of unexpected origins and RP IDs.
-- Document signing, the matching RP ID, the [Associated Domains entitlement](https://developer.apple.com/documentation/authenticationservices/supporting-passkeys) with `webcredentials` and the domain’s `/.well-known/apple-app-site-association` entry for the app ID. Test cancellation, missing credentials, malformed responses and rejection. Record live testing gaps if signing or domain setup is unavailable.
+- Extend Ktor to accept an exact configured iOS RP web origin independently from Android’s APK-key origin. Test both configured origins and reject unexpected origins while retaining the shared RP ID.
+- Configure the Associated Domains `webcredentials` entitlement from local signing settings. Document the required public `/.well-known/apple-app-site-association` file and matching app identifier. The local API may continue to use Caddy.
+- Test option parsing/encoding, API endpoint sequences, malformed responses, server rejection, and session handling after passkey sign-in. Reuse the view model's existing cancellation handling. Do not silently fall back to another method.
+
+**Status: Implemented; public domain association and live device ceremony remain pending.** iOS uses AuthenticationServices for registration and discoverable sign-in, and Ktor verifies both configured iOS and Android origins. Local automated tests cover request mapping and origin rejection. No AASA file was published and no external domain configuration was changed.
 
 ## Phase 13 — Federated sign-in and iOS demo completion
 
