@@ -2,7 +2,7 @@
 
 ## Project goals
 
-Build an understandable hands-on lab for native mobile identity and CIAM. Prefer small implementations using platform APIs and established security libraries. The Android app and platform-neutral Ktor API are active. The native iOS client is planned across Phases 10–13 in this monorepo. See the plan in `ios/README.md` and `docs/ROADMAP.md`.
+Build an understandable hands-on lab for native mobile identity and CIAM. Prefer small implementations using platform APIs and established security libraries. The Android app and platform-neutral Ktor API are active. The SwiftUI app lives in this monorepo. See `ios/README.md` and `docs/ROADMAP.md`.
 
 ## Development guidelines
 
@@ -20,6 +20,10 @@ Build an understandable hands-on lab for native mobile identity and CIAM. Prefer
 - Keep screen-level Compose UI stateless: collect state in the screen/ViewModel wrapper and pass state plus callbacks into content composables.
 - Add a representative `@Preview` for every screen-level content composable. Previews must use sample state and callbacks without a ViewModel, Hilt, network access, or other runtime services.
 - For SwiftUI screens, keep views focused on rendering and user events, inject dependencies through initializers from an app composition root, and add representative `#Preview` examples with sample state/fakes and no network or Keychain access. Do not add a DI framework without a demonstrated need.
+
+## iOS simulator access
+
+If the sandbox blocks CoreSimulator, retry the affected `xcrun simctl` or `xcodebuild` command with scoped approval outside the sandbox. Check `xcrun simctl list devices booted` and `xcodebuild -project ios/MobileIdentityLab.xcodeproj -scheme MobileIdentityLab -showdestinations` before troubleshooting Xcode or reinstalling runtimes. Use the detected simulator ID for builds and tests. Keep file edits in the workspace sandbox.
 
 ## Durable project context
 

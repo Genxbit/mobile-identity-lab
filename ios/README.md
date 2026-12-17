@@ -1,22 +1,45 @@
-# iOS
+# Identity Lab for iOS
 
-The SwiftUI client is planned for iOS 17+. Implementation has not started. The Xcode project will live alongside Android and Ktor in this monorepo.
+The SwiftUI app targets iOS 17+. Phase 10 covers email registration, local verification, sign-in, protected profile and Keychain sessions.
 
-```text
-ios/
-├── MobileIdentityLab.xcodeproj
-├── MobileIdentityLab/          # App target
-├── MobileIdentityLabTests/     # Unit test target
-└── README.md
+## Run on Simulator
+
+Use Xcode with an iPhone simulator, JDK 25 and Caddy. Run commands from the repository root. Skip services already running. The Android Caddy setup also serves localhost.
+
+1. Start Ktor with simulated email delivery.
+
+   ```sh
+   APP_ENV=development ./gradlew :server:run
+   ```
+
+2. Start the loopback HTTPS proxy in another terminal.
+
+   ```sh
+   caddy run --config docs/dev/Caddyfile.simulator --adapter caddyfile
+   ```
+
+3. Open Simulator. Once per simulator, trust your Mac’s Caddy public root. This simulator will trust certificates issued by that CA.
+
+   ```sh
+   xcrun simctl keychain booted add-root-cert "$HOME/Library/Application Support/Caddy/pki/authorities/local/root.crt"
+   ```
+
+4. Open [MobileIdentityLab.xcodeproj](MobileIdentityLab.xcodeproj), select the iPhone and press ⌘R. Tap the gear and **Check connection**. The default is `https://localhost:8443`.
+
+## Try the journey
+
+Choose **Sign in with email**. Use a fresh address such as `demo@example.test` and a disposable password of 15–128 characters. Tap **Create test account**, enter the displayed code and verify. No email is sent. Open the protected profile, refresh, relaunch to check restoration, then sign out and sign in again.
+
+A pending registration can resume on the same backend while the session and code are valid. Codes expire after ten minutes or five failed attempts. Use a fresh address after expiry. Ktor loses accounts and sessions on restart. Each HTTPS backend has its own Keychain entry. Signing out clears the local session first. If server revocation cannot be confirmed, the app warns you that the remote session may still be active.
+
+## Tests
+
+⌘U runs the offline tests. To include the local Ktor journey on a booted iPhone 17, run the following with both services running. Change the destination name if needed.
+
+```sh
+TEST_RUNNER_LOCAL_KTOR=1 xcodebuild -project ios/MobileIdentityLab.xcodeproj \
+  -scheme MobileIdentityLab -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -parallel-testing-enabled NO test
 ```
 
-Start with one project. Group features, repositories, use cases, networking and shared UI in folders as needed. See the [architecture](../docs/ARCHITECTURE.md#ios) for dependency injection and session handling.
-
-| Phase | Demo |
-| --- | --- |
-| 10 | Configure local HTTPS, register, verify a test account, sign in, restore a Keychain session, open the protected profile and log out. |
-| 11 | Explore MFA, recovery, session experiments, developer tools and simulated email change and age assurance. |
-| 12 | Register and use passkeys with Apple Associated Domains and Ktor origin validation. |
-| 13 | Add Google, Facebook and external OIDC with PKCE. Document configuration and device results. |
-
-Follow the [roadmap](../docs/ROADMAP.md#phase-10--swiftui-foundation-and-first-ios-journey-next) and use the [Android design](../docs/design/phase-3-android/README.md) for shared artwork and journeys. Use native iOS navigation and controls. Email delivery remains simulated.
+Xcode forwards `TEST_RUNNER_LOCAL_KTOR` to the test process as `LOCAL_KTOR`. Check the output for `localJourney() passed`. The live test uses a disposable account and a separate Keychain entry. [Phase 11](../docs/ROADMAP.md#phase-11--complete-the-ios-demo-journeys) adds MFA entry, Explore and Session experiments. For now, MFA accounts stay locked on iOS.

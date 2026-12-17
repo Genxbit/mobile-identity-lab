@@ -1,6 +1,6 @@
 # Mobile Identity Lab
 
-A hands-on mobile identity lab with an Android Compose client and Ktor backend. It explores email/password, passkeys, Google and Facebook sign-in, external OIDC with OAuth 2.0 Authorization Code + PKCE, TOTP MFA, sessions and token refresh, and account recovery. Email delivery and age assurance are simulated. The lab is for learning, not production use. The [iOS plan](ios/README.md) covers the SwiftUI client in Phases 10–13.
+A hands-on mobile identity lab with an Android Compose client and Ktor backend. It explores email/password, passkeys, Google and Facebook sign-in, external OIDC with OAuth 2.0 Authorization Code + PKCE, TOTP MFA, sessions and token refresh, and account recovery. Email delivery and age assurance are simulated. The lab is for learning, not production use. The [SwiftUI app](ios/README.md) supports email sign-in, a protected profile and Keychain sessions. [Run it on Simulator](ios/README.md#run-on-simulator).
 
 ## The demo UI
 

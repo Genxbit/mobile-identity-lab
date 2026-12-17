@@ -47,9 +47,11 @@ Credential-provider acceptance is a separate requirement. Google's credential-sh
 
 Google Sign-In obtains a provider ID token with Credential Manager; Facebook Login obtains an access token with Meta's Android SDK. AppAuth performs OIDC discovery, browser authorization, PKCE, state and token exchange. Ktor verifies Google/OIDC signatures and claims through Nimbus and checks Meta tokens against the configured app. Provider subject records map to in-memory lab accounts only when email is verified, and local accounts are never auto-linked by email. See the [provider setup guide](../README.md#optional-provider-setup).
 
-## Next phase
+## Phase 10 delivered
 
-**Phase 10 — SwiftUI foundation and first iOS journey.** Implementation has not started. Create the [Xcode project](../ios/README.md) under `ios/` and connect the email and protected profile journey to local Ktor over HTTPS. Handle interrupted verification, pending MFA and backend-specific Keychain sessions.
+The [SwiftUI client](../ios/README.md) supports local HTTPS, email registration, interrupted verification, sign-in, protected profile, Keychain restoration, rotating refresh and logout. Pending MFA keeps the profile locked. Eight Swift Testing checks passed on iPhone 17 Simulator with iOS 26.5, including the local Ktor journey. Home was inspected in light and dark appearance with Dynamic Type. Physical iPhone and VoiceOver checks remain pending.
+
+## Next phase
 
 [Phases 11–13](ROADMAP.md#phase-11--complete-the-ios-demo-journeys) add the remaining account and session flows, passkeys and federated sign-in. Ktor currently accepts only an Android passkey origin. Check iOS provider token types, nonces and audiences before integrating each SDK.
 

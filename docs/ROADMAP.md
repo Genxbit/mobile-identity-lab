@@ -74,13 +74,13 @@ Phases 2–8 established the learning surface, demo UI, local identity/session f
 - Real provider integration is deferred. Select and approve an age assurance provider/API first, then document its consent flow, supported regions, returned signal semantics, data requirements, and retention before implementation.
 - No external provider has been selected, registered, or provisioned. Do not treat client-selected values as evidence or infer/fabricate age.
 
-## Phase 10 — SwiftUI foundation and first iOS journey (next)
+## Phase 10 — SwiftUI foundation and first iOS journey (complete)
 
 Across Phases 10–13, reuse the [Android journeys and artwork](design/phase-3-android/README.md) with native SwiftUI navigation, controls, alerts and SF Symbols. Use String Catalogs and shared semantic colors. Check light and dark appearance, Dynamic Type and VoiceOver as each screen lands. Include offline previews for each screen and relevant loading and error states.
 
-- Create [one Xcode project under `ios/`](../ios/README.md) targeting iOS 17+, with one app and one unit test target. Follow the [iOS architecture](ARCHITECTURE.md#ios) and add repositories as features need them.
-- From Home, configure the HTTPS backend and check health. Support registration with a local code (delivery is simulated), verified email sign-in, protected profile and logout. Handle interrupted verification. If Ktor returns `mfa_pending`, explain that a second factor is required and keep the profile locked. Phase 11 adds code entry.
-- Restore and refresh Keychain sessions only against their original backend. Clear credentials on definitive refresh rejection and retain them on transient failures. Test backend changes, verification, pending MFA and session transitions with Swift Testing. Build and exercise the journey on a simulator or device, then document local Caddy trust and setup.
+- Delivered one [iOS 17+ Xcode project](../ios/README.md) with SwiftUI, typed repositories, Keychain sessions and Swift Testing.
+- Home supports HTTPS connection checks, registration with simulated code delivery, interrupted verification, verified sign-in, protected profile and logout. MFA stays locked until Phase 11.
+- Session restoration and manual refresh preserve credentials on transient failures and clear rejected refresh tokens. Eight tests passed on iPhone 17 Simulator including the live Ktor journey. See [project state](PROJECT_STATE.md) for validation limits.
 
 ## Phase 11 — Complete the iOS demo journeys
 

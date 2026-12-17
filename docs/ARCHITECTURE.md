@@ -41,13 +41,13 @@ Google Sign-In obtains a provider-issued ID token through Credential Manager; Fa
 
 ## iOS
 
-The [planned SwiftUI client](../ios/README.md) targets iOS 17+. SwiftUI views render state and send events to `@MainActor @Observable` view models. Construct dependencies at app startup and pass them through initializers. Use protocols for replaceable services and test doubles. Start without a DI framework or separate framework modules.
+The [SwiftUI client](../ios/README.md) targets iOS 17+. SwiftUI views render state and send events to `@MainActor @Observable` view models. Construct dependencies at app startup and pass them through initializers. Use protocols for replaceable services and test doubles. Start without a DI framework or separate framework modules.
 
 Add repositories as authentication, session, account, profile and developer tools need them. Call repositories directly for simple requests. Use focused use cases to coordinate multiple operations or apply business rules. Use Swift concurrency, `URLSession` and typed `Codable` models matching [OpenAPI](api/openapi.yaml). Share models when the API and UI need the same data. Keep credentials out of view state and log only sanitized event names with `Logger`.
 
 Keep session state in one place. Distinguish pending email verification (a restricted session) from pending MFA (no tokens). Store token pairs in Keychain by default, with an in-memory option in Phase 11. Bind credentials to the configured backend. On a backend change, discard old in-flight results and prevent credentials from crossing hosts. Serialize refresh and replace rotated tokens together.
 
-Native adapters handle passkeys and provider sign-in in Phases 12–13. Ktor verifies credentials and decides whether MFA is required. See the [roadmap](ROADMAP.md) for origin and token compatibility checks.
+The app recreates the view model and repositories when the backend changes. Keychain stores the token pair in a single device-only item per HTTPS origin. Refresh runs during restoration or on demand. Native adapters for passkeys and provider sign-in are planned in Phases 12–13. Ktor verifies credentials and decides whether MFA is required. See the [roadmap](ROADMAP.md) for origin and token compatibility checks.
 
 ## Backend
 

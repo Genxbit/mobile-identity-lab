@@ -1,0 +1,153 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Access granted" : {
+
+    },
+    "Available" : {
+
+    },
+    "Backend connection" : {
+
+    },
+    "Backend unavailable" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Check connection" : {
+
+    },
+    "Check the backend address, server and HTTPS certificate." : {
+
+    },
+    "Check the code. If it expired, sign out and create a new test account." : {
+
+    },
+    "Check the email address and use a password of 15–128 characters." : {
+
+    },
+    "Check your email and password and make sure the account is verified." : {
+
+    },
+    "Close" : {
+
+    },
+    "Couldn’t access Keychain. Unlock your device and try again." : {
+
+    },
+    "Couldn’t continue" : {
+
+    },
+    "Create test account" : {
+
+    },
+    "Delivery is simulated. No email was sent. This code cannot prove mailbox access." : {
+
+    },
+    "Email" : {
+
+    },
+    "Enter an HTTPS address with an optional port. Each backend has its own saved session." : {
+
+    },
+    "HTTPS backend URL" : {
+
+    },
+    "Identity Lab" : {
+
+    },
+    "Local development code" : {
+
+    },
+    "Name" : {
+
+    },
+    "Open protected profile" : {
+
+    },
+    "Protected profile" : {
+
+    },
+    "Refresh session" : {
+
+    },
+    "Refresh your session and try again." : {
+
+    },
+    "Refreshed at %@" : {
+
+    },
+    "Restore session" : {
+
+    },
+    "Save" : {
+
+    },
+    "See how signing in unlocks a profile." : {
+
+    },
+    "Show test code" : {
+
+    },
+    "Sign in" : {
+
+    },
+    "Sign in with email" : {
+
+    },
+    "Sign in, your way." : {
+
+    },
+    "Sign out" : {
+
+    },
+    "Signed out" : {
+
+    },
+    "Signed out on this device. The server could not confirm session revocation." : {
+
+    },
+    "Test email" : {
+
+    },
+    "Test password" : {
+
+    },
+    "The server checked your session before sharing this profile." : {
+
+    },
+    "The server couldn’t complete the request. Please try again." : {
+
+    },
+    "This account already exists. Sign in if verified, or try a new test address." : {
+
+    },
+    "This account requires an authenticator code. Use the Android app to complete sign-in." : {
+
+    },
+    "Use a test account. New passwords need 15–128 characters." : {
+
+    },
+    "Verification code" : {
+
+    },
+    "Verified account" : {
+
+    },
+    "Verify email" : {
+
+    },
+    "Verify your email" : {
+
+    },
+    "Your session has ended. Sign in again." : {
+
+    },
+    "You’re signed in" : {
+
+    }
+  },
+  "version" : "1.0"
+}
