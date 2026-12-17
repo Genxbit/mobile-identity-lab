@@ -6,7 +6,7 @@ A hands-on native mobile identity and CIAM learning lab. The Android Compose app
 
 - `android/app/` — Kotlin, Compose, Hilt, Coroutines/StateFlow, Retrofit/OkHttp, Timber, and a responsibility-based identity repository/use-case path.
 - `server/` — Kotlin/Ktor API with in-memory identity/session state, WebAuthn verification, and configured provider-token verification.
-- `docs/` — architecture, roadmap, implementation matrix and OpenAPI 3.1 contract.
+- `docs/` — architecture, roadmap, implementation matrix, [authorization flow guide](docs/AUTHORIZATION_GUIDE.md), and OpenAPI 3.1 contract.
 - `ios/` — reserved for the future Swift/UIKit implementation.
 
 ## Requirements
