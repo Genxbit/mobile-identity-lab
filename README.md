@@ -1,151 +1,249 @@
 # Mobile Identity Lab
 
-A hands-on native mobile identity and CIAM learning lab. The Android Compose app uses a small Ktor-managed email identity flow, Credential Manager passkeys, Google Sign-In, Facebook Login, and an external OIDC authorization-code flow with PKCE. The Ktor API validates provider credentials before creating local lab sessions. Accounts, sessions and passkey credentials exist only in server memory and reset on restart. Later account-protection flows remain deterministic simulations. Use only disposable test accounts; this is a learning service, not a production identity system.
+A hands-on Android and Ktor lab for email/password, passkeys with Credential Manager, Google and Facebook sign-in, external OIDC with OAuth 2.0 Authorization Code + PKCE, TOTP multi-factor authentication, sessions and token refresh, and account recovery. Email delivery and age assurance are simulated. The lab is for learning, not production use; iOS is reserved for a later phase.
 
-## Repository
+## The demo UI
 
-- `android/app/` — Kotlin, Compose, Hilt, Coroutines/StateFlow, Retrofit/OkHttp, Timber, and a responsibility-based identity repository/use-case path.
-- `server/` — Kotlin/Ktor API with in-memory identity/session state, WebAuthn verification, and configured provider-token verification.
-- `docs/` — architecture, roadmap, implementation matrix, [authorization flow guide](docs/AUTHORIZATION_GUIDE.md), and OpenAPI 3.1 contract.
-- `ios/` — reserved for the future Swift/UIKit implementation.
+Design references, not screenshots of the running app:
 
-## Requirements
+<table>
+  <tr><th>Sign-in journey</th><th>Explore and session</th></tr>
+  <tr>
+    <td><img src="docs/design/phase-3-android/mockups/sign-in-journey.png" width="420" alt="Sign-in journey mockup"></td>
+    <td><img src="docs/design/phase-3-android/mockups/explore-journeys.png" width="420" alt="Explore and identity journeys mockup"></td>
+  </tr>
+</table>
 
-- A JDK supported by Gradle 9; Gradle daemon toolchain is configured to Java 25.
-- Android SDK platform 37.2 and platform tools. The Android app supports API 28 and later.
-- Android Studio or an Android device for installing the app.
-- Caddy for local HTTPS on a physical Android device (`brew install caddy` on macOS).
+More screens and artwork are in the [design reference](docs/design/phase-3-android/README.md).
 
-On macOS, if the SDK tools are not on your path:
+## What’s implemented
+
+- Android: Kotlin, Jetpack Compose, Credential Manager, Google and Facebook SDKs, AppAuth, and token-storage experiments.
+- Server: Ktor email/password, WebAuthn passkeys, provider-token validation, OIDC token validation, sessions, MFA, and recovery.
+- Email delivery, email changes, and age assurance are simulated. Provider sign-in and live passkey setup need your own configuration.
+- Accounts and sessions are in memory and reset when the server restarts.
+
+See the [authorization guide](docs/AUTHORIZATION_GUIDE.md) for short request/response examples and sequence diagrams.
+
+## Try it locally
+
+These commands assume macOS. Install [Android Studio](https://developer.android.com/studio), [JDK 25](https://adoptium.net/temurin/releases/?version=25), and [Caddy](https://caddyserver.com/). In Android Studio’s SDK Manager, install Android SDK Platform 37.2 and Android SDK Platform-Tools. The app supports API 28+.
+
+Make the SDK and `adb` available in your terminal:
 
 ```sh
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
+export JAVA_HOME="$(/usr/libexec/java_home -v 25)"
+export PATH="$JAVA_HOME/bin:$PATH"
+adb devices
 ```
 
-## Start the server
+### 1. Start Ktor
 
-Start the Ktor API. It listens on `127.0.0.1:8080`, ready for the local Caddy HTTPS proxy:
+In a terminal at the repository root:
 
 ```sh
 APP_ENV=development ./gradlew :server:run
 ```
 
-Check the health endpoint locally over HTTP (this local server-to-proxy hop carries no app credentials):
+Ktor listens on `127.0.0.1:8080`. In another terminal, confirm it is ready:
 
 ```sh
 curl http://localhost:8080/health
 ```
 
-Expected response: `{"status":"ok"}`. `APP_ENV=development` exposes the local verification code. Add `LAB_CONTROLS_ENABLED=true` only when you need the lab reset/expire/revoke tools; those controls can delete accounts or sessions and are reachable to devices on the trusted LAN. Use disposable test data and disable them when finished. Never enable them on a deployed service or an untrusted network.
+### 2. Start local HTTPS
 
-## Optional provider setup
-
-Google, Facebook and OIDC need provider applications configured by you. No provider apps or external accounts are registered by this project. Leave these settings empty to keep the corresponding sign-in buttons unavailable. Values are local configuration; never commit them. The Google client ID, Facebook app ID/client token and OIDC client ID are public client identifiers. **Never put the Facebook app secret in Android or source control.**
-
-Add client values to `$HOME/.gradle/gradle.properties` (outside the repository):
-
-```properties
-googleServerClientId=YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com
-facebookAppId=YOUR_FACEBOOK_APP_ID
-facebookClientToken=YOUR_FACEBOOK_CLIENT_TOKEN
-oidcIssuer=https://YOUR_AUTHORIZATION_SERVER
-oidcClientId=YOUR_NATIVE_APP_CLIENT_ID
-oidcRedirectUri=dev.mobileidentitylab:/oauth2redirect
-```
-
-Set matching verifier configuration in the local server process:
+This is required because the Android app rejects cleartext API traffic. Keep Caddy running while using the app:
 
 ```sh
-export GOOGLE_OIDC_CLIENT_ID='YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com'
-export FACEBOOK_APP_ID='YOUR_FACEBOOK_APP_ID'
-export FACEBOOK_APP_SECRET='YOUR_FACEBOOK_APP_SECRET'
-export FACEBOOK_GRAPH_API_VERSION='vYOUR_SUPPORTED_VERSION'
-export OIDC_ISSUER='https://YOUR_AUTHORIZATION_SERVER'
-export OIDC_CLIENT_ID='YOUR_NATIVE_APP_CLIENT_ID'
-APP_ENV=development ./gradlew :server:run
-```
-
-Register the Android package/signing certificate with Google and Meta as their consoles require. The external OIDC client must be a public native client, allow Authorization Code with PKCE, and register exactly `dev.mobileidentitylab:/oauth2redirect` (or the value configured in Gradle). Use an external browser; the app does not collect the authorization server password. Google/Facebook tokens and OIDC ID tokens are sent only to the backend for verification, never written to logs. Existing local accounts are not automatically linked by email. Facebook Login requests only `public_profile`; the lab does not request or expose an email address for that provider.
-
-## Local HTTPS with Caddy
-
-Caddy provides free local HTTPS using its own local certificate authority. This is for development and testing; public deployments should use a publicly trusted certificate. Reserve the development Mac's Wi-Fi IP in the router so the address stays stable. In another terminal, install Caddy and start the checked-in reverse-proxy config:
-
-```sh
-brew install caddy
+brew install caddy # first time only
 export MAC_LAN_IP="$(ipconfig getifaddr en0)"
 caddy run --config docs/dev/Caddyfile
 ```
 
-The proxy serves HTTPS on port 8443 and forwards to Ktor on loopback port 8080. The debug Android app trusts user-installed certificate authorities for all HTTPS hosts, while retaining normal certificate and hostname checks. Install only a trusted development CA, keep the app in debug, and remove the user CA after testing. To trust Caddy on the Pixel or emulator, copy its public root certificate to the device and install it as a CA certificate:
+Caddy serves HTTPS on port `8443` and forwards to Ktor. It uses a local development certificate authority.
+
+### 3. Trust the local certificate once
+
+Connect an emulator or Pixel with USB debugging enabled. Confirm it appears in `adb devices`, then copy Caddy’s public root certificate:
 
 ```sh
 adb push "$HOME/Library/Application Support/Caddy/pki/authorities/local/root.crt" /sdcard/Download/caddy-local-root.crt
 ```
 
-On the Pixel, open **Settings → Security & privacy → More security settings → Encryption & credentials → Install a certificate → CA certificate**, and choose the downloaded file. Android may require setting a screen lock first. The root certificate and Caddy private data stay on your machine; do not add them to the repository. The app trusts user CAs only in debug builds and still validates that the certificate matches the URL's IP address.
+On the device, install it from **Settings → Security & privacy → More security settings → Encryption & credentials → Install a certificate → CA certificate**. Android may require a screen lock. The debug app trusts this user-installed CA; never install a CA you do not trust.
 
-## Run on Android
+### 4. Build and install
 
-For an emulator, the Caddy config includes the emulator host alias `10.0.2.2`; the default URL is `https://10.0.2.2:8443`. For a physical Pixel, set the Mac's Wi-Fi address as the hostname used by both Caddy and Android. Build and install:
+For an **emulator** (default URL is `https://10.0.2.2:8443`):
+
+```sh
+./gradlew :android:app:installDebug
+```
+
+For a **Pixel on the same Wi-Fi** as the Mac:
 
 ```sh
 export MAC_LAN_IP="$(ipconfig getifaddr en0)"
 ./gradlew :android:app:installDebug "-PapiBaseUrl=https://${MAC_LAN_IP}:8443"
 ```
 
-No `adb reverse` is needed. Open **Mobile Identity Lab** and use a disposable email plus a password of at least 15 characters. Registration creates a pending local account; use the Email verification Explore flow and its development-only code. This code is returned to the same app session, so it demonstrates an account-state transition and does not prove mailbox access. Login and protected profile access require the transition to complete. The server stores only an Argon2id password hash, but all account/session data is in memory and is lost when the process restarts.
+Open the app and create a disposable test account. Use a password with at least 15 characters, then complete the in-app email verification using the development code. No `adb reverse` is needed. Keep this setup on a trusted local network; do not use personal credentials.
 
-### Native passkey testing
+If the app reports the backend unavailable, check that Ktor and Caddy are running, the phone and Mac are on the same Wi-Fi, the build uses the Mac’s current IP, and the Caddy certificate is installed on the device.
 
-Phase 6 implementation is complete: the Android Credential Manager adapter and Ktor WebAuthn verification are implemented, and automated tests cover the server ceremony and Android request path. A live passkey create/sign-in ceremony has not been verified on the Pixel.
+To try MFA, open **Explore → Protect your account** and scan the setup QR code with an authenticator app. Recovery and email verification codes are shown only in this local development flow; no email is sent.
 
-To try the native flow on either a Pixel or emulator, configure all of the following:
+## Optional sign-in setup
 
-- A stable, publicly reachable HTTPS RP domain serving `/.well-known/assetlinks.json` directly with HTTP 200 and `Content-Type: application/json`. The file must associate `dev.mobileidentitylab` with the signing certificate used by the installed app.
-- The same RP domain in the app build (`-PpasskeyRpId=...`) and Ktor (`WEBAUTHN_RP_ID`). Set `WEBAUTHN_ANDROID_ORIGIN` to `android:apk-key-hash:<Base64URL SHA-256 signing-certificate hash>` for that build.
-- A Credential Manager provider that accepts the installed app. Google documents that Google Password Manager app/site credential sharing requires the app to be published on Google Play; a locally installed debug APK may not work with it. Other providers can have different requirements.
+Email/password works without provider accounts. Google, Facebook, OIDC, and live passkeys each need external setup; their buttons stay unavailable until configured. Keep all values local and never commit secrets. The Facebook app secret belongs only in the server environment.
 
-These association and provider requirements are the same on an emulator; an emulator does not bypass Digital Asset Links. Only the local API address differs: use the Mac's LAN URL through Caddy on a Pixel, or `https://10.0.2.2:8443` from an emulator. The API does not need to be public.
+<details>
+<summary>Google, Facebook, and OIDC configuration</summary>
 
-See the [Android passkey setup guide](https://developer.android.com/identity/passkeys/create-passkeys), [Credential Manager prerequisites](https://developer.android.com/identity/credential-manager/prerequisites), and Google's [credential-sharing requirements](https://codelabs.developers.google.com/seamless-credential-sharing).
+Set up only the provider you want to test. No provider apps are registered by this project.
 
-### Try the complete skeleton
+### Google Sign-In
 
-Lab reset, forced expiry, revocation, and capability routes are disabled by default. To use them, stop the server and restart it with `APP_ENV=development LAB_CONTROLS_ENABLED=true ./gradlew :server:run`. Keep this enabled only on a trusted private network with disposable accounts; any device that can reach the Mac's port 8443 can use these development controls.
+Create Android and Web OAuth clients in one Google project. The Android OAuth client identifies this app using its package name and signing certificate. A debug build uses a local certificate, so build/install the app once, then run:
 
-Passkey creation and sign-in use Credential Manager and server-side WebAuthn verification when the Digital Asset Links and server origin are configured. Google/Facebook sign-in uses provider SDKs and server-side token verification when configured. OIDC uses AppAuth in the system browser and the server validates the returned ID token. These provider flows require the optional setup above; no simulated fallback is used. MFA and password recovery use local in-memory implementations; email change remains simulated. Age assurance only acknowledges a user-selected demo scenario and makes no age decision or access change; a provider must be selected before real integration.
+```sh
+keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android
+```
 
-To try MFA, sign in with a verified local test account, open **Explore → Protect your account**, and set up an authenticator app with the displayed provisioning URI or key. Confirm setup with the current authenticator code. Future sign-ins through any method require a fresh authenticator code before tokens are issued. TOTP secrets and account state are in memory and disappear at server restart. There are no authenticator recovery codes; reset the local lab if the authenticator is lost.
+Copy the `SHA1` value from the output into the Android OAuth client in Google Cloud. Credential Manager and Ktor use the **Web client ID**. Put that ID in `googleServerClientId` and `GOOGLE_OIDC_CLIENT_ID` below. Configure consent and test users. See [Google setup](https://developers.google.com/codelabs/sign-in-with-google-android) and the [Credential Manager guide](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation).
 
-Account recovery displays a short-lived development code because no email is sent. A valid code is consumed when a permitted password reset succeeds; an invalid replacement password can be corrected without requesting another code. Recovery updates the local password and revokes its sessions; unknown accounts receive the same response and a decoy development code. Try email verification/change and the age assurance simulation for their remaining simulated behavior. Its selected scenario is an unverified demo input and does not affect access. Select **Expire session** or **Revoke session**, then observe protected-profile and refresh behavior. **Reset lab** clears the in-memory server account/session state. The server process must remain running during these exercises.
+Android — add to `$HOME/.gradle/gradle.properties`:
 
-### Explore Android session handling
+```properties
+googleServerClientId=YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com
+```
 
-In the signed-in **Session** screen, choose a token storage mode. The selection applies to the **next sign-in**, so sign out and sign in again to compare in-memory, unencrypted DataStore, and Keystore-encrypted DataStore. The encrypted option uses AES-GCM with a non-exportable key in Android Keystore. App backup is disabled, and the token DataStore file is explicitly excluded from cloud backup and device-to-device transfer. This is a learning comparison: Keystore protects stored bytes at rest, not a compromised/running app. In-memory tokens disappear when the app process ends; DataStore choices restore credentials after process recreation if the local backend session still exists.
+Ktor — set before starting the server:
 
-Choose Manual, Reactive, or Proactive refresh in session experiments. Reactive refresh occurs only after the protected profile returns HTTP 401 and retries that request once. Proactive refresh uses the expiry returned by the server and runs only while the app process remains alive. Force expiry/revocation to see invalid refresh clear local credentials. A network or server error preserves them so the learner can retry. The backend keeps session state in memory, so restarting it invalidates credentials persisted by the Android app.
+```sh
+export GOOGLE_OIDC_CLIENT_ID='YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com'
+```
 
-## Verify the project
+### Facebook Login
+
+Create a Meta app with Facebook Login for Android. Set package `dev.mobileidentitylab` and activity `dev.mobileidentitylab.MainActivity`. Keep the app in development mode and add your account as a tester. The app secret stays on Ktor. [Meta Android setup](https://developers.facebook.com/docs/facebook-login/android/) · [Development roles](https://developers.facebook.com/docs/apps/managing-development-cycle).
+
+Meta checks the Android signing key too. After building/installing the app once, run this command and copy its output into the Meta Android platform settings:
+
+```sh
+keytool -exportcert -alias androiddebugkey -keystore "$HOME/.android/debug.keystore" -storepass android | openssl sha1 -binary | openssl base64
+```
+
+Android — add to `$HOME/.gradle/gradle.properties`:
+
+```properties
+facebookAppId=YOUR_FACEBOOK_APP_ID
+facebookClientToken=YOUR_FACEBOOK_CLIENT_TOKEN
+```
+
+Ktor — set before starting the server:
+
+```sh
+export FACEBOOK_APP_ID='YOUR_FACEBOOK_APP_ID'
+export FACEBOOK_APP_SECRET='YOUR_FACEBOOK_APP_SECRET'
+export FACEBOOK_GRAPH_API_VERSION='vYOUR_SUPPORTED_VERSION'
+```
+
+### External OIDC with PKCE
+
+Register a public native client at an OIDC issuer that supports Authorization Code + PKCE. Register the exact redirect URI `dev.mobileidentitylab:/oauth2redirect`.
+
+Android — add to `$HOME/.gradle/gradle.properties`:
+
+```properties
+oidcIssuer=https://YOUR_AUTHORIZATION_SERVER
+oidcClientId=YOUR_NATIVE_APP_CLIENT_ID
+oidcRedirectUri=dev.mobileidentitylab:/oauth2redirect
+```
+
+Ktor — set before starting the server:
+
+```sh
+export OIDC_ISSUER='https://YOUR_AUTHORIZATION_SERVER'
+export OIDC_CLIENT_ID='YOUR_NATIVE_APP_CLIENT_ID'
+```
+
+After exporting values for the provider(s) you configured, restart Ktor:
+
+```sh
+APP_ENV=development ./gradlew :server:run
+```
+
+Sign-in fails closed when provider settings are missing; it never falls back to a simulation.
+
+</details>
+
+### Passkey sign-in (requires public domain setup)
+
+Live passkey setup requires the same RP domain in the public domain association, Android app, and Ktor server. The API can remain local behind Caddy. If you do not control a public HTTPS domain, skip live passkey testing.
+
+First complete the local setup above once. It creates the Android debug signing key; you will rebuild the app with the RP domain in step 2.
+
+#### 1. Publish the domain association
+
+Use a domain you control with public HTTPS. Host `https://<RP-domain>/.well-known/assetlinks.json` there. It must return HTTP 200 and `Content-Type: application/json` without a redirect. The file associates the domain with the Android package and signing certificate:
+
+```json
+[
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.mobileidentitylab",
+      "sha256_cert_fingerprints": ["YOUR_DEBUG_CERT_SHA256_FINGERPRINT"]
+    }
+  }
+]
+```
+
+The JSON must contain the installed app's colon-separated SHA-256 certificate fingerprint. Copy the value after `SHA256:` into `sha256_cert_fingerprints` above:
+
+```sh
+keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android
+```
+
+#### 2. Configure Android
+
+Build with `-PpasskeyRpId=<RP-domain>`, using the same domain as step 1. Gradle sets the app's `asset_statements` manifest resource to reference `https://<RP-domain>/.well-known/assetlinks.json`. Append this property to the install command in step 4 and reinstall the app.
+
+#### 3. Configure Ktor
+
+Set `WEBAUTHN_RP_ID` to the same RP domain. Generate the Base64URL SHA-256 hash below and prefix its output with `android:apk-key-hash:` to form `WEBAUTHN_ANDROID_ORIGIN`. This server origin uses a different format than the colon-separated fingerprint in `assetlinks.json`.
+
+Generate the server's Base64URL SHA-256 hash with:
+
+```sh
+keytool -exportcert -alias androiddebugkey -keystore "$HOME/.android/debug.keystore" -storepass android | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '='
+```
+
+Replace the sample values with your RP domain and command output, then start Ktor:
+
+```sh
+export WEBAUTHN_RP_ID='your-rp-domain.example'
+export WEBAUTHN_ANDROID_ORIGIN='android:apk-key-hash:REPLACE_WITH_COMMAND_OUTPUT'
+APP_ENV=development ./gradlew :server:run
+```
+
+#### 4. Register and use a passkey
+
+After setup, create and verify an email test account, sign in, and register a passkey. Registration requires an authenticated account. A credential provider must accept the installed app build. Google Password Manager app/site sharing requires Play publication; other providers may differ. The domain and provider requirements also apply to emulators. See [Android passkey prerequisites](https://developer.android.com/identity/credential-manager/prerequisites).
+
+## Learn and verify
 
 ```sh
 ./gradlew :server:test :android:app:testDebugUnitTest :android:app:assembleDebug
 ```
 
-On a connected Pixel, run the Android Keystore/DataStore instrumentation checks:
+- [Authorization flows](docs/AUTHORIZATION_GUIDE.md)
+- [Project state and roadmap](docs/PROJECT_STATE.md) · [Architecture](docs/ARCHITECTURE.md) · [Feature matrix](docs/FEATURE_MATRIX.md)
+- [API contract](docs/api/openapi.yaml) · [Security guidance](docs/SECURITY_GUIDANCE.md)
 
-```sh
-./gradlew :android:app:connectedDebugAndroidTest
-```
-
-## Lab boundaries
-
-- Email/password uses Argon2id password hashes and opaque in-memory sessions, but has no durable database, rate limiting, production email delivery, or deployment hardening. The verification code is returned only while `APP_ENV=development` is set.
-- Passkey registration and assertion verification use Yubico's WebAuthn server library and Android Credential Manager. Credential records, account state and ceremonies are in memory and disappear when Ktor restarts. This is a local learning service without durable storage, rate limiting, production deployment hardening or attestation trust evaluation. Passkey testing requires a public Digital Asset Links association and a compatible configured credential provider.
-- Google and Facebook require developer-owned provider app configuration; the server validates returned credentials. The backend is not a custom OAuth/OIDC authorization server.
-- OIDC uses the external issuer's browser-based authorization-code flow with PKCE. The issuer/client/redirect URI must be provisioned by the lab operator.
-- Android offers in-memory, unencrypted DataStore, and Keystore-encrypted DataStore modes. These are training implementations; persisted bearer tokens are still sensitive and must be kept private.
-- Android API calls require HTTPS. Cleartext traffic is disabled; the debug app accepts user-installed CAs for the local Caddy API setup. Account and TOTP state are volatile in-memory training data. Email delivery, email change, and age-assurance behavior remain simulated.
-
-See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [feature matrix](docs/FEATURE_MATRIX.md), and [API contract](docs/api/openapi.yaml). Follow [AGENTS.md](AGENTS.md) when extending the lab.
+Use only disposable test data. Never enable lab reset controls on an untrusted network or deployed server. See [AGENTS.md](AGENTS.md) for project rules.

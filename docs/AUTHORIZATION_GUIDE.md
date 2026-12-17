@@ -74,7 +74,7 @@ The app needs the IV to decrypt later. See [AndroidTokenStorage.kt](../android/a
 
 Register a passkey for a verified signed-in account; authentication can discover it. Ktor verifies the WebAuthn response.
 
-**Setup:** A public HTTPS RP domain must serve `/.well-known/assetlinks.json` for package `dev.mobileidentitylab` and the installed signing certificate. Configure matching RP ID and Android origin in the app/server, and use a provider that accepts the app build. Caddy does not replace this association. See [Android prerequisites](https://developer.android.com/identity/credential-manager/prerequisites) and [Pixel notes](../README.md#native-passkey-testing).
+**Setup:** A public HTTPS RP domain must serve `/.well-known/assetlinks.json` for package `dev.mobileidentitylab` and the installed signing certificate. Configure matching RP ID and Android origin in the app/server, and use a provider that accepts the app build. Caddy does not replace this association. See [Android prerequisites](https://developer.android.com/identity/credential-manager/prerequisites) and [passkey setup](../README.md#live-passkey-setup).
 
 ```mermaid
 sequenceDiagram
