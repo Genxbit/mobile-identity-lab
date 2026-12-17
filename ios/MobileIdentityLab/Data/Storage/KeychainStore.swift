@@ -1,16 +1,6 @@
 import Foundation
 import Security
 
-struct Tokens: Codable, Equatable {
-    let access: String
-    let refresh: String
-}
-
-protocol TokenStore {
-    func read() throws -> Tokens?
-    func write(_ tokens: Tokens?) throws
-}
-
 struct KeychainStore: TokenStore {
     let backend: Backend
     var service = "dev.mobileidentitylab.session"

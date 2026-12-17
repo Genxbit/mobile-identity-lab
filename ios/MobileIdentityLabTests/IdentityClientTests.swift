@@ -2,11 +2,13 @@ import Foundation
 import Testing
 @testable import MobileIdentityLab
 
-private final class MemoryStore: TokenStore {
+@MainActor private final class MemoryStore: TokenStore {
     var pair: Tokens?
     func read() -> Tokens? { pair }
     func write(_ tokens: Tokens?) { pair = tokens }
 }
+
+@MainActor private final class RequestCounter { var count = 0 }
 
 @MainActor
 struct IdentityClientTests {
@@ -38,10 +40,12 @@ struct IdentityClientTests {
 
     @Test func verificationAndRestore() throws {
         let pending = SessionResponse(simulated: false, authenticated: false, sessionStatus: "email_verification_required",
-                                      requiresMfa: false, accessToken: "a", refreshToken: "b", demoCode: nil)
+                                      requiresMfa: false, accessToken: "a", refreshToken: "b", demoCode: nil,
+                                      challengeId: nil, mfaEnabled: false, expiresInSeconds: nil)
         #expect(try sessions.accept(pending) == .verification)
         let active = SessionResponse(simulated: false, authenticated: true, sessionStatus: "authenticated",
-                                     requiresMfa: false, accessToken: nil, refreshToken: nil, demoCode: nil)
+                                     requiresMfa: false, accessToken: nil, refreshToken: nil, demoCode: nil,
+                                     challengeId: nil, mfaEnabled: false, expiresInSeconds: nil)
         #expect(try sessions.accept(active, restoring: true) == .signedIn)
         #expect(store.read() == Tokens(access: "a", refresh: "b"))
         #expect(throws: APIError.self) { try sessions.accept(active) }
@@ -50,7 +54,8 @@ struct IdentityClientTests {
     @Test func mfaLocksProfile() throws {
         store.write(Tokens(access: "old", refresh: "old"))
         let challenge = SessionResponse(simulated: false, authenticated: false, sessionStatus: "mfa_pending",
-                                        requiresMfa: true, accessToken: nil, refreshToken: nil, demoCode: nil)
+                                        requiresMfa: true, accessToken: nil, refreshToken: nil, demoCode: nil,
+                                        challengeId: "challenge", mfaEnabled: true, expiresInSeconds: nil)
         do {
             _ = try sessions.accept(challenge)
             Issue.record("MFA issued a session")
@@ -84,6 +89,35 @@ struct IdentityClientTests {
         #expect(model.errorMessage != nil)
     }
 
+    @Test func concurrentRefreshActionsSendOnlyOneRequest() async {
+        let counter = RequestCounter()
+        let client = IdentityClient(backend: self.client.backend) { request in
+            counter.count += 1
+            try await Task.sleep(for: .milliseconds(50))
+            let body = #"{"simulated":false,"authenticated":true,"sessionStatus":"authenticated","accessToken":"new-access","refreshToken":"new-refresh"}"#
+            return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let memory = MemoryStore()
+        memory.write(Tokens(access: "old-access", refresh: "old-refresh"))
+        let model = IdentityViewModel(client: client, store: memory)
+        model.state = .signedIn
+        async let first: Void = model.refresh()
+        async let second: Void = model.refresh()
+        _ = await (first, second)
+        #expect(counter.count == 1)
+        #expect(memory.read()?.access == "new-access")
+    }
+
+    @Test func unavailableLabControlsStayDisabledWithoutShowingAnError() async {
+        let offline = IdentityClient(backend: client.backend) { request in
+            (Data("{}".utf8), HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!)
+        }
+        let model = IdentityViewModel(client: offline, store: MemoryStore())
+        await model.loadCapabilities()
+        #expect(!model.labControlsAvailable)
+        #expect(model.errorMessage == nil)
+    }
+
     @Test func backendChangeDiscardsLateRefresh() async {
         let pair = Tokens(access: "a", refresh: "b")
         store.write(pair)
@@ -107,7 +141,111 @@ struct IdentityClientTests {
         #expect(model.errorMessage == nil)
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["LOCAL_KTOR"] == "1"))
+    private func model(respond: @escaping @MainActor (URLRequest) -> (Int, String)) -> IdentityViewModel {
+        let api = IdentityClient(backend: client.backend) { request in
+            let (status, json) = respond(request)
+            return (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+        return IdentityViewModel(client: api, store: store)
+    }
+
+    @Test func mfaCanRestartAfterExpiredChallenge() async {
+        let attempts = RequestCounter()
+        let model = model { request in
+            if request.url?.path == "/api/v1/auth/login" {
+                return (200, #"{"simulated":false,"authenticated":false,"sessionStatus":"mfa_pending","challengeId":"pending"}"#)
+            }
+            attempts.count += 1
+            if attempts.count == 1 { return (401, "") }
+            return (200, #"{"simulated":false,"authenticated":true,"sessionStatus":"authenticated","accessToken":"a","refreshToken":"b"}"#)
+        }
+        model.emailScreen = true
+        model.methodChooserPresented = true
+        await model.signIn(email: "first@example.test", password: "example", register: false)
+        #expect(!model.emailScreen && !model.methodChooserPresented)
+        #expect(model.mfaChallengeId != nil && store.read() == nil)
+        await model.verifyMfa("000000")
+        #expect(model.errorMessage != nil && model.state == .signedOut)
+        model.cancelMfa()
+        #expect(model.mfaChallengeId == nil && model.methodChooserPresented)
+        await model.signIn(email: "second@example.test", password: "example", register: false)
+        await model.verifyMfa("123456")
+        #expect(model.state == .signedIn && model.mfaChallengeId == nil)
+        #expect(model.accountEmail == "second@example.test")
+    }
+
+    @Test(arguments: [true, false])
+    func endSessionAndSignInAgain(expire: Bool) async {
+        let model = model { request in
+            if request.url?.path == "/api/v1/auth/login" {
+                return (200, #"{"simulated":false,"authenticated":true,"sessionStatus":"authenticated","accessToken":"a","refreshToken":"b"}"#)
+            }
+            return (200, #"{"simulated":false,"message":"ended"}"#)
+        }
+        await model.signIn(email: "first@example.test", password: "example", register: false)
+        model.mfaSetupURI = "sample"
+        if expire { await model.expireSession() } else { await model.revokeSession() }
+        #expect(model.sessionNotice == (expire ? .expired : .revoked))
+        #expect(store.read() == nil && model.accountEmail == nil && model.mfaSetupURI == nil)
+        await model.signIn(email: "second@example.test", password: "example", register: false)
+        #expect(model.state == .signedIn && model.sessionNotice == nil)
+    }
+
+    @Test func registrationCodeIsIsolated() async {
+        let model = model { _ in (200, #"{"simulated":true,"message":"sent","demoCode":"other"}"#) }
+        model.restored = true
+        model.state = .verification
+        model.demoCode = "registration"
+        model.startDemo()
+        #expect(!model.methodChooserPresented)
+        #expect(await model.startRecovery("test@example.test") == "other")
+        #expect(model.demoCode == "registration")
+    }
+
+    @Test func storageSelectionAppliesToNextSession() throws {
+        let backend = Backend("https://\(UUID().uuidString).test")!
+        let storage = SwitchingTokenStore(backend: backend, mode: .memory)
+        defer { try? storage.write(nil) }
+        let pair = Tokens(access: "a", refresh: "b")
+        try storage.write(pair)
+        storage.mode = .keychain
+        try storage.write(pair)
+        let relaunched = SwitchingTokenStore(backend: backend, mode: .keychain)
+        #expect(try relaunched.read() == nil)
+        try relaunched.write(pair)
+        let restored = SwitchingTokenStore(backend: backend, mode: .memory)
+        #expect(try restored.read() == pair)
+        try restored.write(nil)
+        try restored.write(pair)
+        #expect(try relaunched.read() == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func refreshRespectsRemainingLifetimeAndRotation(expired: Bool) async throws {
+        store.write(Tokens(access: "a", refresh: "b"))
+        let model = model { request in
+            if request.url?.path == "/api/v1/session" {
+                if expired { return (401, "") }
+                return (200, #"{"simulated":false,"authenticated":true,"sessionStatus":"authenticated","expiresInSeconds":15}"#)
+            }
+            #expect(String(decoding: request.httpBody ?? Data(), as: UTF8.self).contains(#""rotateRefreshToken":false"#))
+            return (200, #"{"simulated":false,"authenticated":true,"sessionStatus":"authenticated","accessToken":"c","refreshToken":"b","expiresInSeconds":900}"#)
+        }
+        model.rotateRefreshToken = false
+        await model.restore()
+        if !expired {
+            model.refreshStrategy = .proactive
+            model.refreshTimer(isActive: true)
+            defer { model.refreshTimer(isActive: false) }
+            for _ in 0..<40 where model.refreshedAt == nil {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        #expect(store.read()?.access == "c")
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LOCAL_KTOR"] == "1" ||
+                   ProcessInfo.processInfo.environment["TEST_RUNNER_LOCAL_KTOR"] == "1"))
     func localJourney() async throws {
         let api = IdentityClient(backend: Backend("https://localhost:8443")!)
         let store = KeychainStore(backend: api.backend, service: UUID().uuidString)
@@ -148,5 +286,21 @@ struct IdentityClientTests {
         await resumed.restore()
         #expect(try store.read() == nil)
         #expect(resumed.state == .signedOut)
+
+        guard let recoveryCode = await resumed.startRecovery(email) else {
+            Issue.record("Start Ktor in development mode to expose the recovery code")
+            return
+        }
+        let newPassword = UUID().uuidString
+        await resumed.signIn(email: email, password: password, register: false)
+        try #require(resumed.state == .signedIn)
+        #expect(await resumed.completeRecovery(email: email, code: recoveryCode, password: newPassword))
+        #expect(resumed.state == .signedOut)
+        #expect(try store.read() == nil)
+        await resumed.signIn(email: email, password: newPassword, register: false)
+        #expect(resumed.state == .signedIn)
+        let ageResult = try await resumed.accounts.ageScenario("18-plus")
+        #expect(ageResult.simulated)
+        await resumed.logout()
     }
 }

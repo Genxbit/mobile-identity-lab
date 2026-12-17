@@ -51,9 +51,13 @@ Google Sign-In obtains a provider ID token with Credential Manager; Facebook Log
 
 The [SwiftUI client](../ios/README.md) supports local HTTPS, email registration, interrupted verification, sign-in, protected profile, Keychain restoration, rotating refresh and logout. Pending MFA keeps the profile locked. Eight Swift Testing checks passed on iPhone 17 Simulator with iOS 26.5, including the local Ktor journey. Home was inspected in light and dark appearance with Dynamic Type. Physical iPhone and VoiceOver checks remain pending.
 
+## Phase 11 delivered
+
+The iOS client now has native Home, Explore and Session tabs. Explore includes TOTP setup, password recovery, simulated email change and age scenarios. Home handles MFA challenges. Developer tools show backend feature status and sanitized activity. Session includes in-memory or Keychain storage, manual/reactive/proactive refresh, rotation choice, clear-local versus server logout and capability-gated development controls. Provider and passkey actions remain deferred. The simulator build and all 15 iOS tests passed on iPhone 17 Simulator with local Ktor, including recovery, refresh rotation, a protected-profile request and logout. Physical-device, VoiceOver and authenticator enrollment checks remain pending.
+
 ## Next phase
 
-[Phases 11–13](ROADMAP.md#phase-11--complete-the-ios-demo-journeys) add the remaining account and session flows, passkeys and federated sign-in. Ktor currently accepts only an Android passkey origin. Check iOS provider token types, nonces and audiences before integrating each SDK.
+[Phase 12](ROADMAP.md#phase-12--native-ios-passkeys) adds AuthenticationServices passkeys and iOS origin support. Ktor currently accepts only an Android passkey origin. Check iOS provider token types, nonces and audiences before Phase 13 integrations.
 
 ## Related documents
 

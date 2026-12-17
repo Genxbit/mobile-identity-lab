@@ -1,6 +1,10 @@
 # Identity Lab for iOS
 
-The SwiftUI app targets iOS 17+. Phase 10 covers email registration, local verification, sign-in, protected profile and Keychain sessions.
+The SwiftUI app targets iOS 17+. It has Home, Explore and Session tabs for email sign-in, protected profile, MFA, account recovery and session experiments. Real passkeys and federated sign-in are later phases.
+
+## Find the code
+
+Start at [IdentityRoot](MobileIdentityLab/App/IdentityRoot.swift) for app setup and navigation. [Presentation](MobileIdentityLab/Presentation) groups screens by feature and contains the shared view model. [Domain](MobileIdentityLab/Domain) holds models and session rules. [Data](MobileIdentityLab/Data) contains networking, token storage and [one file per repository](MobileIdentityLab/Data/Repositories). Artwork and strings live in [Resources](MobileIdentityLab/Resources).
 
 ## Run on Simulator
 
@@ -42,4 +46,12 @@ TEST_RUNNER_LOCAL_KTOR=1 xcodebuild -project ios/MobileIdentityLab.xcodeproj \
   -parallel-testing-enabled NO test
 ```
 
-Xcode forwards `TEST_RUNNER_LOCAL_KTOR` to the test process as `LOCAL_KTOR`. Check the output for `localJourney() passed`. The live test uses a disposable account and a separate Keychain entry. [Phase 11](../docs/ROADMAP.md#phase-11--complete-the-ios-demo-journeys) adds MFA entry, Explore and Session experiments. For now, MFA accounts stay locked on iOS.
+Set `TEST_RUNNER_LOCAL_KTOR=1` to include `localJourney()` against the running local backend. The live test uses a disposable account and a separate Keychain entry. Email/recovery delivery and email change are simulated; no email is sent. Age scenarios are user-selected and do not verify age. TOTP codes are verified by the local server.
+
+## Session and account experiments
+
+- **Token storage:** while signed in, choose memory or device-only Keychain under Session → Session experiments. The choice applies to the next session. Quitting discards in-memory credentials. Signing out clears both stores for this backend.
+- **Refresh:** manual is the default. Reactive refresh retries one protected-profile request after HTTP 401. Proactive refresh is best-effort while the app is open. It pauses in background and checks session status when the app returns.
+- **MFA:** while signed in, start authenticator setup, add the displayed one-time URI to an authenticator app, then confirm with its current six-digit code. The URI contains the shared secret; keep it private. When an account requires MFA, sign-in pauses for the code before issuing a session.
+- **Recovery and email change:** local development codes appear in the app. Recovery changes the test password and revokes sessions. These codes do not prove mailbox access.
+- **Development controls:** expire/revoke/reset are disabled unless the Ktor process has both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true`. Keep these controls on a trusted local network and use disposable accounts.

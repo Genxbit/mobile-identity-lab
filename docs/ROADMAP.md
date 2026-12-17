@@ -88,6 +88,8 @@ Across Phases 10–13, reuse the [Android journeys and artwork](design/phase-3-a
 - Offer in-memory or Keychain storage, manual refresh, one reactive retry after a profile 401, proactive refresh while running and a rotation toggle. Keep session experiments together and distinguish clearing local credentials from server logout.
 - Add feature status, a sanitized event log and development-only expiration, revocation and reset when enabled by Ktor. Test challenge expiry, recovery, rotation, concurrent refresh attempts and disabled controls.
 
+**Status: Implemented and design-aligned.** Home now leads to a sign-in method chooser; Explore presents five focused journeys; Session has signed-out/active/expired states and keeps experiments under a collapsed section. Developer tools hold backend settings, feature status, activity and reset. The screen hierarchy and artwork follow the Android mockups while using SwiftUI navigation and SF Symbols. Simulator visual review, build and all 15 iOS tests passed, including the local Ktor journey. Physical iPhone, VoiceOver and authenticator-app checks remain follow-up validation.
+
 ## Phase 12 — Native iOS passkeys
 
 - Use AuthenticationServices for verified-account registration and discoverable sign-in. Map the existing WebAuthn options and results at the adapter boundary. Keep verification in Ktor with Yubico.

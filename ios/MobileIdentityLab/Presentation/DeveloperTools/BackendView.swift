@@ -1,37 +1,5 @@
 import SwiftUI
 
-@main
-struct MobileIdentityLabApp: App {
-    @AppStorage("backend") private var address = "https://localhost:8443"
-
-    var body: some Scene {
-        WindowGroup {
-            let backend = Backend(address) ?? Backend("https://localhost:8443")!
-            IdentityRoot(backend: backend) { address = $0.url.absoluteString }
-                .id(backend.url)
-        }
-    }
-}
-
-struct IdentityRoot: View {
-    @State private var model: IdentityViewModel
-    let save: (Backend) -> Void
-
-    init(backend: Backend, save: @escaping (Backend) -> Void) {
-        self.save = save
-        _model = State(initialValue: IdentityViewModel(client: IdentityClient(backend: backend),
-                                                       store: KeychainStore(backend: backend)))
-    }
-
-    var body: some View {
-        HomeView(model: model) { backend in
-            if backend != model.auth.client.backend { model.auth.client.deactivate() }
-            save(backend)
-        }
-        .task { await model.restore() }
-    }
-}
-
 struct BackendView: View {
     @Environment(\.dismiss) private var dismiss
     @State var address: String

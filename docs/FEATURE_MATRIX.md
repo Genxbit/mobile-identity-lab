@@ -28,6 +28,6 @@
 | Phase | Current status | Scope and dependencies |
 | --- | --- | --- |
 | 10 — Email and profile | Implemented and tested on Simulator | SwiftUI, local HTTPS, verification, pending MFA handling, Keychain restore and refresh scoped to the backend |
-| 11 — Explore and Session | Not started | TOTP, recovery, simulated email change and age assurance, memory or Keychain, refresh strategies, rotation and development controls |
+| 11 — Explore and Session | Implemented; simulator build and local Ktor journey tested | SwiftUI Home/Explore/Session, server TOTP enrollment and challenge, password recovery, simulated email change and age scenario, in-memory or Keychain tokens, manual/reactive/proactive refresh, rotation, capabilities and development controls |
 | 12 — Passkeys | Not started | AuthenticationServices, associated domain and Ktor support for the iOS origin |
 | 13 — Federated sign-in | Not started | Google, Facebook and external OIDC with PKCE. Check token compatibility and record live validation separately. |
