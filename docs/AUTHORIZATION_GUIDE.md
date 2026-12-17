@@ -95,16 +95,34 @@ See [KeychainStore.swift](../ios/MobileIdentityLab/Data/Storage/KeychainStore.sw
 
 ## Passkeys
 
-Both clients use the same WebAuthn options and verification endpoints. The native API creates or returns a credential; Ktor and Yubico verify the challenge, origin, RP ID, and signature. Registration requires a verified signed-in account; authentication can discover a passkey.
+Both clients use the same WebAuthn options and verification endpoints. The platform API creates or returns a credential; Ktor and Yubico verify the challenge, origin, RP ID, and signature. Registration requires a verified signed-in account; authentication can discover a passkey.
+
+### Android passkey authentication
 
 ```mermaid
 sequenceDiagram
     participant A as Mobile app
     participant S as Ktor
-    participant P as Native passkey API
+    participant C as Credential Manager
     A->>S: POST /api/v1/passkeys/authentication/options
     S-->>A: PasskeyOptionsResponse
-    A->>P: Request passkey
+    A->>C: GetCredentialRequest with server options
+    C-->>A: WebAuthn assertion
+    A->>S: POST /api/v1/passkeys/authentication/verify (ceremony ID, assertion)
+    S->>S: Verify WebAuthn response
+    S-->>A: SessionResponse
+```
+
+### iOS passkey authentication
+
+```mermaid
+sequenceDiagram
+    participant A as Mobile app
+    participant S as Ktor
+    participant P as AuthenticationServices
+    A->>S: POST /api/v1/passkeys/authentication/options
+    S-->>A: PasskeyOptionsResponse
+    A->>P: Start platform passkey assertion request
     P-->>A: WebAuthn assertion
     A->>S: POST /api/v1/passkeys/authentication/verify (ceremony ID, assertion)
     S->>S: Verify WebAuthn response
@@ -112,8 +130,6 @@ sequenceDiagram
 ```
 
 **Setup:** Both platforms require a public HTTPS RP domain and platform association. Android needs `/.well-known/assetlinks.json`, the package/signing fingerprint and matching Android origin. iOS needs `/.well-known/apple-app-site-association`, Associated Domains and the matching iOS origin. The local API may still use Caddy. Follow the [passkey setup](../README.md#passkey-sign-in-public-domain-required). Caddy does not replace public domain association.
-
-The native prompt uses Credential Manager on Android and AuthenticationServices on iOS.
 
 ### Android
 
@@ -144,16 +160,34 @@ The adapter uses AuthenticationServices. The view model handles an MFA challenge
 
 ## Google Sign-In
 
-Ktor issues a one-use nonce. Each native Google client requests an ID token bound to it; Ktor validates the token and nonce before issuing a lab session.
+Ktor issues a one-use nonce. Each platform's Google client requests an ID token bound to it; Ktor validates the token and nonce before issuing a lab session.
+
+### Android Google Sign-In
 
 ```mermaid
 sequenceDiagram
     participant A as Mobile app
     participant S as Ktor
-    participant G as Native Google SDK
+    participant C as Credential Manager
     A->>S: POST /api/v1/providers/google/nonce
     S-->>A: NonceResponse
-    A->>G: Request ID token with nonce
+    A->>C: GetGoogleIdOption with nonce
+    C-->>A: Google ID token
+    A->>S: POST /api/v1/providers/google/sign-in (idToken)
+    S->>S: Verify signature, audience, issuer and nonce
+    S-->>A: SessionResponse
+```
+
+### iOS Google Sign-In
+
+```mermaid
+sequenceDiagram
+    participant A as Mobile app
+    participant S as Ktor
+    participant G as Google Sign-In SDK
+    A->>S: POST /api/v1/providers/google/nonce
+    S-->>A: NonceResponse
+    A->>G: Sign-in request with nonce
     G-->>A: Google ID token
     A->>S: POST /api/v1/providers/google/sign-in (idToken)
     S->>S: Verify signature, audience, issuer and nonce
@@ -161,8 +195,6 @@ sequenceDiagram
 ```
 
 **Setup:** Create Android, iOS and Web OAuth clients in the same Google project. Ktor’s accepted audience must match the Web client ID. Use the Android debug signing fingerprint and iOS bundle ID `dev.mobileidentitylab.ios` on their respective clients. See [Google setup](../README.md#google-sign-in).
-
-Android uses Credential Manager; iOS uses the Google Sign-In SDK.
 
 ### Android
 
