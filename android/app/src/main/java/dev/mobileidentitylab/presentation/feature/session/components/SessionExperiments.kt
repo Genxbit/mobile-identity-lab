@@ -2,15 +2,20 @@ package dev.mobileidentitylab.presentation.feature.session.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,7 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -45,48 +52,70 @@ internal fun SessionExperiments(
     onClearCredentials: () -> Unit,
     enabled: Boolean,
     initiallyExpanded: Boolean = false,
+    labControlsAvailable: Boolean? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val expansionState = stringResource(if (expanded) R.string.session_experiments_expanded else R.string.session_experiments_collapsed)
 
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        TextButton(
-            onClick = { expanded = !expanded },
-            modifier = Modifier.fillMaxWidth().semantics { stateDescription = expansionState },
-        ) {
-            Text(stringResource(R.string.session_experiments), Modifier.padding(end = 8.dp))
-            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-        }
-        if (expanded) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ChoiceMenu(
-                    R.string.refresh_strategy, refreshStrategy, RefreshStrategy.entries, enabled, onSelectRefreshStrategy,
-                ) { it.label() }
-                ChoiceMenu(
-                    R.string.token_storage, storage, TokenStorageMode.entries, enabled, onSelectStorage,
-                    supportingText = { Text(stringResource(R.string.storage_applies_next_sign_in)) },
-                ) { it.label() }
-                ListItem(
-                    modifier = Modifier.toggleable(
-                        value = rotateRefreshToken,
-                        enabled = enabled,
-                        role = Role.Switch,
-                        onValueChange = onSetRotateRefreshToken,
-                    ),
-                    headlineContent = { Text(stringResource(R.string.rotate_refresh_token)) },
-                    trailingContent = {
-                        Switch(checked = rotateRefreshToken, onCheckedChange = null, enabled = enabled)
-                    },
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = colors.surfaceBright) {
+        Column {
+            TextButton(
+                onClick = { expanded = !expanded },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { stateDescription = expansionState },
+            ) {
+                Icon(painterResource(R.drawable.ic_demo_flask), null)
+                Text(
+                    stringResource(R.string.session_experiments),
+                    Modifier.weight(1f).padding(horizontal = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
                 )
-                HorizontalDivider()
-                TextButton(onClick = onExpireSession, enabled = enabled) {
-                    Text(stringResource(R.string.expire_demo_session))
-                }
-                TextButton(onClick = onRevokeSession, enabled = enabled) {
-                    Text(stringResource(R.string.revoke_demo_session))
-                }
-                TextButton(onClick = onClearCredentials, enabled = enabled) {
-                    Text(stringResource(R.string.clear_credentials))
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+            }
+            if (expanded) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ChoiceMenu(
+                        R.string.refresh_strategy, refreshStrategy, RefreshStrategy.entries, enabled, onSelectRefreshStrategy,
+                    ) { it.label() }
+                    ChoiceMenu(
+                        R.string.token_storage, storage, TokenStorageMode.entries, enabled, onSelectStorage,
+                        supportingText = { Text(stringResource(R.string.storage_applies_next_sign_in)) },
+                    ) { it.label() }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                            value = rotateRefreshToken,
+                            enabled = enabled,
+                            role = Role.Switch,
+                            onValueChange = onSetRotateRefreshToken,
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.rotate_refresh_token), Modifier.weight(1f))
+                        Switch(
+                            checked = rotateRefreshToken, onCheckedChange = null, enabled = enabled,
+                            colors = SwitchDefaults.colors(checkedTrackColor = colors.tertiary),
+                        )
+                    }
+                    HorizontalDivider()
+                    TextButton(onClick = onClearCredentials, enabled = enabled) {
+                        Text(stringResource(R.string.clear_credentials))
+                    }
+                    when (labControlsAvailable) {
+                        true -> {
+                            TextButton(onClick = onExpireSession, enabled = enabled) {
+                                Text(stringResource(R.string.expire_demo_session))
+                            }
+                            TextButton(onClick = onRevokeSession, enabled = enabled) {
+                                Text(stringResource(R.string.revoke_demo_session), color = colors.error)
+                            }
+                        }
+                        false -> Text(
+                            stringResource(R.string.lab_controls_unavailable),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                        null -> Unit
+                    }
                 }
             }
         }
@@ -122,5 +151,6 @@ private fun SessionExperimentsPreview() = IdentityLabTheme {
         onClearCredentials = {},
         enabled = true,
         initiallyExpanded = true,
+        labControlsAvailable = false,
     )
 }

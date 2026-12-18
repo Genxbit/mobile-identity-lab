@@ -24,7 +24,10 @@
     <string name="feature_status_value">%1$s · %2$s</string>
     <string name="demo_only_code">Demo-only code: %1$s</string>
     <string name="continue_with_method">Continue with %1$s</string>
-    <string name="test_email_placeholder">learner@example.test</string>
+    <string name="signed_in">Signed in</string>
+    <string name="verified_test_account">Verified test account</string>
+    <string name="verification_email_detail">Continue the email verification step to open your profile.</string>
+    <string name="lab_controls_unavailable">Development controls are unavailable on this backend.</string>
     <string name="new_email_placeholder">example.test+new@example.test</string>
     <string name="age_18_plus">18+</string>
     <string name="back">Back</string>
@@ -39,7 +42,7 @@
     <string name="sign_in_method_subtitle">Select how you want to explore the demo.</string>
     <string name="choose_a_sign_in_method">Choose a sign-in method</string>
     <string name="choose_age_range">Choose a demo scenario</string>
-    <string name="clear_credentials">Clear credentials</string>
+    <string name="clear_credentials">Clear local credentials</string>
     <string name="clear_demo_accounts_and_sessions_on_the_local_backend">Clear demo accounts and sessions on the local backend.</string>
     <string name="confirm_email_change">Confirm email change</string>
     <string name="confirm_recovery">Confirm recovery</string>
@@ -145,7 +148,7 @@
     <string name="show_test_password">Show test password</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_in_again">Sign in again</string>
-    <string name="sign_in_to_start_a_new_demo_session">Sign in to start a new demo session.</string>
+    <string name="sign_in_again_to_continue">Sign in again to continue.</string>
     <string name="sign_in_with_email">Sign in with email</string>
     <string name="sign_in_your_way">Sign in, your way.</string>
     <string name="sign_out">Sign out</string>
@@ -164,9 +167,9 @@
     <string name="test_account_password_requirement">New accounts need 15–128 characters. The 15-character minimum follows security guidance for password-only sign-in.</string>
     <string name="this_clears_the_demo_accounts_and_sessions_on_the_local_back">This clears the demo accounts and sessions on the local backend.</string>
     <string name="this_demo_needs_an_external_authorization_server_to_try_oidc">This demo needs an external authorization server to try OIDC.</string>
-    <string name="this_demo_session_was_revoked">This demo session was revoked.</string>
+    <string name="session_revoked">Session revoked</string>
     <string name="token_storage">Token storage</string>
-    <string name="storage_applies_next_sign_in">Applies to the next sign-in.</string>
+    <string name="storage_applies_next_sign_in">The current session keeps its storage. This choice applies to the next session.</string>
     <string name="stored_credentials_unavailable">Saved credentials could not be opened. Sign in again.</string>
     <string name="try_passkey_sign_in">Try passkey sign-in</string>
     <string name="under_13">Under 13</string>

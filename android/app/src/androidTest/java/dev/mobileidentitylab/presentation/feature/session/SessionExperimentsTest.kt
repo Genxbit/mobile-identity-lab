@@ -27,7 +27,49 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SessionExperimentsTest {
     @Test
-    fun expiredSessionOffersSignInWithoutRefresh() {
+    fun expiredSessionOffersSignInWithoutRefresh() =
+        checkInactiveAction(SessionSnapshot(status = "expired"), R.string.sign_in_again)
+
+    @Test
+    fun signedOutSessionStartsDemo() =
+        checkInactiveAction(SessionSnapshot(), R.string.start_a_demo)
+
+    @Test
+    fun pendingEmailOffersVerification() =
+        checkInactiveAction(SessionSnapshot(status = "email_verification_required"), R.string.continue_verification)
+
+    @Test
+    fun signedInSessionOffersProfileRefreshAndLogout() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val actions = mutableListOf<String>()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContent {
+                    IdentityLabTheme {
+                        SessionContent(
+                            session = SessionSnapshot(authenticated = true, simulated = false, email = "learner@example.test"),
+                            loadingOperation = null,
+                            onRefreshSession = { actions.add("refresh") },
+                            onLogout = { actions.add("logout") },
+                            busy = false,
+                            onStartDemo = { error("Unexpected sign-in") },
+                            onOpenProfile = { actions.add("profile") },
+                        )
+                    }
+                }
+            }
+            click(context.getString(R.string.open_protected_profile))
+            click(context.getString(R.string.refresh_session))
+            click(context.getString(R.string.sign_out))
+            instrumentation.waitForIdleSync()
+            assertEquals(listOf("profile", "refresh", "logout"), actions)
+            val root = checkNotNull(instrumentation.uiAutomation.rootInActiveWindow)
+            assertFalse(descendants(root).any { it.text?.toString() == context.getString(R.string.simulated_session) })
+        }
+    }
+
+    private fun checkInactiveAction(session: SessionSnapshot, action: Int) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val started = AtomicBoolean()
@@ -36,7 +78,7 @@ class SessionExperimentsTest {
                 activity.setContent {
                     IdentityLabTheme {
                         SessionContent(
-                            session = SessionSnapshot(status = "expired"),
+                            session = session,
                             loadingOperation = null,
                             onRefreshSession = {},
                             onLogout = {},
@@ -47,7 +89,7 @@ class SessionExperimentsTest {
                     }
                 }
             }
-            click(context.getString(R.string.sign_in_again))
+            click(context.getString(action))
             instrumentation.waitForIdleSync()
             assertEquals(true, started.get())
             val root = checkNotNull(instrumentation.uiAutomation.rootInActiveWindow)
