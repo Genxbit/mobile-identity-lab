@@ -6,6 +6,7 @@ final class SessionUseCase {
     let store: any TokenStore
 
     private(set) var accountId: String?
+    private(set) var mfaEnabled = false
     private(set) var email: String?
     private(set) var expiresAt: Date?
 
@@ -36,6 +37,7 @@ final class SessionUseCase {
                   let refresh = response.refreshToken, !refresh.isEmpty else { throw APIError.invalidResponse }
             try store.write(Tokens(access: access, refresh: refresh))
         }
+        mfaEnabled = response.mfaEnabled == true
         accountId = response.accountId
         email = response.email
         expiresAt = response.expiresInSeconds.map { Date().addingTimeInterval(TimeInterval($0)) }

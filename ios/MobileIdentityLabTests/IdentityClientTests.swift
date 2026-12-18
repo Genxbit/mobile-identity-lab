@@ -197,19 +197,72 @@ struct IdentityClientTests {
         #expect(model.accountEmail == "second@example.test")
     }
 
+    @Test func authenticatorSetupAndConfirmation() async throws {
+        let requests = RequestCounter()
+        let model = model { request in
+            switch request.url?.path {
+            case "/api/v1/auth/login":
+                return (200, #"{"simulated":false,"authenticated":true,"sessionStatus":"authenticated","accessToken":"a","refreshToken":"b"}"#)
+            case "/api/v1/mfa/enrollment":
+                requests.count += 1
+                return (200, #"{"simulated":false,"message":"Pending","secret":"SAMPLE","provisioningUri":"otpauth://totp/Lab:test?secret=SAMPLE"}"#)
+            case "/api/v1/mfa/enrollment/confirm":
+                return (200, #"{"simulated":false,"message":"Confirmed","mfaEnabled":true}"#)
+            default: return (404, "")
+            }
+        }
+        await model.enrollMfa()
+        #expect(requests.count == 0)
+        await model.signIn(email: "learner@example.test", password: "example", register: false)
+        await model.enrollMfa()
+        await model.enrollMfa()
+        #expect(requests.count == 1)
+        let payload = try #require(model.mfaSetup?.qrPayload)
+        #expect(AuthenticatorSetup.qrImage(for: payload) != nil)
+        await model.enrollMfa(restart: true)
+        #expect(requests.count == 2)
+        await model.confirmMfa("abc123")
+        #expect(!model.mfaEnabled)
+        await model.confirmMfa("123456")
+        #expect(model.mfaEnabled && model.mfaSetup == nil)
+        await model.enrollMfa()
+        #expect(requests.count == 2)
+    }
+
+    @Test func restoredProtectedAccountSkipsEnrollment() async {
+        store.pair = Tokens(access: "a", refresh: "b")
+        let model = model { request in
+            #expect(request.httpMethod == "GET")
+            return (200, #"{"simulated":false,"authenticated":true,"sessionStatus":"authenticated","mfaEnabled":true}"#)
+        }
+        await model.restore()
+        await model.enrollMfa()
+        #expect(model.mfaEnabled && model.mfaSetup == nil)
+    }
+
+    @Test func rejectsMismatchedSetupQR() throws {
+        let data = Data(#"{"simulated":false,"message":"Pending","secret":"SAMPLE","provisioningUri":"otpauth://totp/Lab:test?secret=OTHER"}"#.utf8)
+        let setup = try AuthenticatorSetup(JSONDecoder().decode(OperationResponse.self, from: data))
+        #expect(setup.qrPayload == nil)
+    }
+
     @Test(arguments: [true, false])
     func endSessionAndSignInAgain(expire: Bool) async {
         let model = model { request in
             if request.url?.path == "/api/v1/auth/login" {
                 return (200, #"{"simulated":false,"authenticated":true,"sessionStatus":"authenticated","accessToken":"a","refreshToken":"b"}"#)
             }
+            if request.url?.path == "/api/v1/mfa/enrollment" {
+                return (200, #"{"simulated":false,"message":"Pending","secret":"SAMPLE"}"#)
+            }
             return (200, #"{"simulated":false,"message":"ended"}"#)
         }
         await model.signIn(email: "first@example.test", password: "example", register: false)
-        model.mfaSetupURI = "sample"
+        await model.enrollMfa()
+        #expect(model.mfaSetup != nil)
         if expire { await model.expireSession() } else { await model.revokeSession() }
         #expect(model.sessionNotice == (expire ? .expired : .revoked))
-        #expect(store.read() == nil && model.accountEmail == nil && model.mfaSetupURI == nil)
+        #expect(store.read() == nil && model.accountEmail == nil && model.mfaSetup == nil)
         await model.signIn(email: "second@example.test", password: "example", register: false)
         #expect(model.state == .signedIn && model.sessionNotice == nil)
     }
@@ -331,6 +384,13 @@ struct IdentityClientTests {
         #expect(try store.read() == nil)
         await resumed.signIn(email: email, password: newPassword, register: false)
         #expect(resumed.state == .signedIn)
+        await resumed.enrollMfa()
+        guard let payload = resumed.mfaSetup?.qrPayload else {
+            Issue.record("Expected an authenticator setup URI from local Ktor")
+            return
+        }
+        let rendered = AuthenticatorSetup.qrImage(for: payload) != nil
+        #expect(rendered)
         let ageResult = try await resumed.accounts.ageScenario("18-plus")
         #expect(ageResult.simulated)
         await resumed.logout()

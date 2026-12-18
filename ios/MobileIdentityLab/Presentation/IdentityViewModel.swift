@@ -32,7 +32,8 @@ final class IdentityViewModel {
     enum SessionNotice { case expired, revoked }
     var sessionNotice: SessionNotice?
     var mfaChallengeId: String?
-    var mfaSetupURI: String?
+    private(set) var mfaEnabled = false
+    private(set) var mfaSetup: AuthenticatorSetup?
     var capabilities: [String: String] = [:]
     var labControlsAvailable = false
     var eventLog: [String] = []
@@ -78,6 +79,7 @@ final class IdentityViewModel {
 
     private func restoreSession() async throws {
         state = try await session.restore(rotate: rotateRefreshToken)
+        syncAuthenticatorState()
         accountEmail = session.email
         if state == .signedOut { reset() }
         scheduleProactiveRefresh()
@@ -97,6 +99,8 @@ final class IdentityViewModel {
 
     private func finishSignIn(_ response: SessionResponse, email: String?) throws {
         state = try session.accept(response)
+        mfaSetup = nil
+        syncAuthenticatorState()
         sessionNotice = nil
         mfaChallengeId = nil
         accountEmail = response.email ?? email
@@ -193,6 +197,7 @@ final class IdentityViewModel {
 
     private func refreshSession() async throws {
         state = try await session.refresh(rotate: rotateRefreshToken)
+        syncAuthenticatorState()
         accountEmail = session.email ?? accountEmail
         refreshedAt = Date()
         scheduleProactiveRefresh()
@@ -255,19 +260,30 @@ final class IdentityViewModel {
         }
     }
 
-    func enrollMfa() async {
+    private func syncAuthenticatorState() {
+        mfaEnabled = state == .signedIn && session.mfaEnabled
+        if state != .signedIn || mfaEnabled { mfaSetup = nil }
+    }
+
+    func enrollMfa(restart: Bool = false) async {
+        guard state == .signedIn, !mfaEnabled, restart || mfaSetup == nil else { return }
         await perform(.mfa) {
-            let result = try await mfa.enroll(token: try session.tokens().access)
-            mfaSetupURI = result.provisioningUri
+            mfaSetup = nil
+            let result = try await mfa.enroll(token: session.tokens().access)
+            try Task.checkCancellation()
+            mfaSetup = try AuthenticatorSetup(result)
             record("Authenticator setup started")
         }
     }
 
     func confirmMfa(_ code: String) async {
+        guard state == .signedIn, mfaSetup != nil, AuthenticatorSetup.validCode(code) else { return }
         await perform(.mfa) {
-            let result = try await mfa.confirm(code: code, token: try session.tokens().access)
-            mfaSetupURI = nil
-            record(result.mfaEnabled == true ? "Authenticator MFA enabled" : "Authenticator enrollment confirmed")
+            let result = try await mfa.confirm(code: code, token: session.tokens().access)
+            guard !result.simulated, result.mfaEnabled == true else { throw APIError.invalidResponse }
+            mfaSetup = nil
+            mfaEnabled = true
+            record("Authenticator MFA enabled")
         }
     }
 
@@ -391,7 +407,8 @@ final class IdentityViewModel {
         accountEmail = nil
         demoCode = nil
         mfaChallengeId = nil
-        mfaSetupURI = nil
+        mfaSetup = nil
+        mfaEnabled = false
         sessionNotice = nil
     }
 
@@ -425,6 +442,8 @@ final class IdentityViewModel {
             }
         } catch APIError.http(400) {
             switch action {
+            case .mfa where mfaSetup != nil:
+                errorMessage = String(localized: "Check the code. If setup expired, get a new setup key.")
             case .changeEmail: errorMessage = String(localized: "Enter a valid email address.")
             case .confirmEmail: errorMessage = String(localized: "Check the code or request a new email change.")
             case .register: errorMessage = String(localized: "Check the email address and use a password of 15–128 characters.")
@@ -447,5 +466,29 @@ final class IdentityViewModel {
         } catch {
             errorMessage = String(localized: "The server couldn’t complete the request. Please try again.")
         }
+    }
+}
+
+struct AuthenticatorSetup {
+    let key: String
+    let qrPayload: String?
+
+    init(_ response: OperationResponse) throws {
+        guard !response.simulated, let secret = response.secret, !secret.isEmpty,
+              secret.utf8.allSatisfy({ (65...90).contains($0) || (50...55).contains($0) }) else {
+            throw APIError.invalidResponse
+        }
+        key = secret
+        if let uri = response.provisioningUri, let parts = URLComponents(string: uri),
+           parts.scheme == "otpauth", parts.host == "totp", !parts.path.isEmpty,
+           parts.queryItems?.filter({ $0.name == "secret" }).map(\.value) == [secret] {
+            qrPayload = uri
+        } else {
+            qrPayload = nil
+        }
+    }
+
+    static func validCode(_ code: String) -> Bool {
+        code.utf8.count == 6 && code.utf8.allSatisfy { (48...57).contains($0) }
     }
 }
