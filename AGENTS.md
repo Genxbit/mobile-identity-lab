@@ -19,14 +19,23 @@ Build an understandable hands-on lab for native mobile identity and CIAM. Prefer
 
 ## Android development guidelines
 
-- Keep the Android app in the existing single `android/app` module and follow its current package boundaries: `presentation`, `domain`, `data`, and `di`. Add modules or architectural layers only when the current code demonstrates a need.
-- Keep one app module and five responsibility-focused repositories: authentication, session, account, profile, and developer tools. Authentication covers all sign-in methods; do not add provider-specific repositories.
-- Call repositories directly for simple operations. Add a use case only when it coordinates steps or owns a business rule; avoid pass-through wrappers.
-- Keep Retrofit endpoints and DTOs explicit, group APIs by responsibility, and reuse the configured OkHttp client/runtime API provider. Use Hilt for the existing composition; do not add generic dispatchers or another DI/networking framework.
-- Keep `IdentityViewModel` as the `StateFlow`/`viewModelScope` orchestration boundary. Screen wrappers collect state and pass it with named callbacks into stateless content composables.
-- Use Material 3, theme colors/typography, and string resources. Add representative previews with sample state/callbacks only—no ViewModel, Hilt, network, platform authenticator, or storage access.
-- Keep provider/passkey SDKs behind their existing boundaries and tokens behind `TokenStorage`/`SessionManager`. Use Timber for sanitized action names only; preserve backup exclusions and treat encryption as at-rest protection.
-- Test repositories and use cases with unit tests; test platform storage on-device when needed. Prefer the smallest implementation that covers the behavior.
+### Presentation and navigation
+
+- Keep the single `android/app` module and the existing `presentation`, `domain`, `data`, and `di` packages. Group screens, routes, state, and ViewModels by feature under `presentation/feature/<name>`. Home, Explore, and Session own their tab UI. Give a flow its own package and ViewModel when it has distinct state or a distinct lifetime. Keep feature-only helpers private or in that feature's `components/`. Use `presentation/components/` for stateless controls shared across features and `presentation/theme/` for app-wide styling.
+- Keep one controller in `presentation/navigation/AppNavHost.kt`. Register `@Serializable` destinations in feature `NavGraphBuilder` extensions, read arguments with `toRoute()`, and pass screens navigation callbacks. Use `AppNavigator` for current-entry checks and single-top navigation. Preserve tab save/restore and remove the auth graph inclusively on successful sign-in.
+- Resolve each ViewModel in the public screen composable and collect its read-only `StateFlow` with `collectAsStateWithLifecycle()`. Use destination scope by default and Activity scope when state must survive navigation across destinations. Keep `IdentityViewModel` focused on shared identity, session, and backend state. Pass state and named callbacks to stateless content. Preview the content with sample values and callbacks so it runs without Hilt, network, platform authenticator, or storage access.
+- Keep data flow unidirectional. Use direct ViewModel methods for simple actions and typed values for operation and loading states. Keep normalization and validation in the ViewModel or owning use case. Keep passwords local to the form until submission and pass them through unchanged. Use a nullable `UiText` when one value can express both error presence and content. Reuse the shared fallback and dialog, preserve feature-specific messages, propagate coroutine cancellation, and keep user-cancelled prompts silent.
+- Prefer standard Material 3 controls, the existing scaffold and theme, and string resources. Reuse an existing component before adding one. Extract repeated UI when it removes real duplication and preserves styling, accessibility, and behavior. Judge a cleanup across all touched files, including any new helpers.
+
+### Data and session boundaries
+
+- Keep five responsibility-focused repositories covering authentication, session, account, profile, and developer tools. Authentication owns all sign-in methods. Repositories own data access and related coordination across remote and local sources. Call them directly for simple operations. Use a focused use case for a multi-step workflow or business rule, such as backend switching or the protected-profile retry.
+- Keep Retrofit endpoints and DTOs explicit, group APIs by responsibility, and reuse Hilt, the configured OkHttp client, and the runtime API provider. Reuse a response DTO when it already fits the caller. Map it when the consumer needs a different contract, such as the token-free session snapshot.
+- Keep restore, refresh, sign-out, and credential clearing in the session repository. Keep refresh scheduling in `ProactiveSessionRefresh` and use the shared session lock for backend changes. Guard backend- or session-scoped results against stale updates. Keep provider and passkey SDKs behind their adapters and credentials behind `TokenStorage` and `SessionManager`. Preserve backup exclusions and use Timber only for sanitized action names.
+
+### Verification
+
+- Run `./gradlew :android:app:assembleDebug :android:app:testDebugUnitTest` for Android code changes. Run the relevant emulator tests when touching back-stack behavior, Session controls, or platform storage. Prefer focused regression tests for changed behavior and check affected screens for loading, retry, and cancellation where applicable.
 
 ## Server development guidelines
 
@@ -39,11 +48,21 @@ Build an understandable hands-on lab for native mobile identity and CIAM. Prefer
 
 ## iOS development guidelines
 
-- Keep the iOS app in `ios/` with its existing `App`, `Presentation`, `Domain`, `Data`, and `Resources` structure. Keep one responsibility-focused repository per file, not one per provider.
-- Use SwiftUI, `async`/`await`, a reusable `URLSession` client, and explicit typed `Codable` REST models over HTTPS. Call repositories directly for simple work; add focused use cases only for coordination or business rules. Construct dependencies at app startup; do not add a DI framework or extra modules without need.
-- Keep view state and async orchestration in the existing `@MainActor @Observable` view model. Views render state and forward events; discard stale results when the backend changes.
-- Follow native iOS navigation and controls, semantic assets, SF Symbols, and String Catalogs. Check Dynamic Type, VoiceOver, light/dark appearance, and loading/error/cancellation states. Add offline `#Preview` examples with sample state/fakes for screen-level views.
-- Keep tokens behind the existing storage boundary, in device-only Keychain items scoped to the HTTPS backend. Serialize refresh and replace rotated token pairs together; retain credentials on transient failures and clear rejected credentials. Test session edges and native flows on simulator/device.
+### Presentation and navigation
+
+- Keep the existing `App`, `Presentation`, `Domain`, `Data`, and `Resources` structure. Group screens and feature-specific helpers in the existing `Presentation` feature folders, including Home, Explore, Session, and Developer Tools. Keep single-feature helpers private or in their feature folder. Use `Presentation/Components` for views and modifiers shared across features.
+- Keep shared identity and session orchestration in the existing `@MainActor @Observable` model, owned by `IdentityRoot`. Pass state and actions explicitly. Use `@State` for local drafts and presentation state, and `@Binding` or `@Bindable` for values a view edits. Add a feature model when a workflow has distinct state, async work, or a lifetime that warrants it. Keep validation and normalization with the owning model or use case. Keep passwords local to the form until submission and pass them through unchanged.
+- Use SwiftUI's `TabView`, `NavigationStack`, and native sheet presentation. Keep navigation decisions in the owning tab or feature and pass actions to reusable content. Use typed values for destinations and actions where they drive behavior, such as sign-in method selection. Keep display labels in the String Catalog and preserve Back, dismissal, and tab behavior.
+- Prefer native controls, existing shared styling, semantic assets, and SF Symbols. Extract repeated views or modifiers when they reduce duplication across the touched files. Use the existing typed loading actions and let optional error content drive alert presentation. Share alert wiring where behavior matches, while preserving feature messages, dismissal behavior, and silent cancellation. Use sample values or offline fakes in `#Preview`, with no live network, persistent storage, or native authorization prompts.
+
+### Data and session boundaries
+
+- Construct dependencies at app startup and pass them through initializers. Keep repositories grouped by responsibility, with authentication covering all providers. Use Swift concurrency, the reusable HTTPS `URLSession` client, and explicit `Codable` REST models. Reuse models when they fit the caller. Call repositories directly for simple work and add focused use cases for coordination or business rules.
+- Keep restore and refresh policy in the existing `SessionUseCase` and give refresh scheduling one owner. Discard stale results after backend changes and keep session UI state token-free. Keep persisted tokens in device-only Keychain items scoped to the HTTPS backend. Serialize refresh and replace rotated token pairs together. Retain credentials on transient failures and clear rejected credentials.
+
+### Verification
+
+- Run the `MobileIdentityLab` scheme's unit tests for iOS code changes. Check affected flows on a simulator or device, especially navigation, loading, retry, and cancellation. For UI changes, check Dynamic Type, VoiceOver, and light and dark appearance. Use the [local Ktor journey](README.md#learn-and-verify) when a change affects app-to-server behavior.
 
 ## iOS simulator access
 

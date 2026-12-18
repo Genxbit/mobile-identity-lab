@@ -1,0 +1,3 @@
+package dev.mobileidentitylab.presentation.navigation
+
+internal interface AppDestination

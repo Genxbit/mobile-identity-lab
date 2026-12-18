@@ -1,10 +1,9 @@
 package dev.mobileidentitylab.domain.usecase
 
 import android.app.Activity
-import dev.mobileidentitylab.data.remote.dto.FacebookSignInRequest
-import dev.mobileidentitylab.data.remote.dto.SessionResponse
 import dev.mobileidentitylab.domain.auth.FacebookCredentialProvider
 import dev.mobileidentitylab.domain.repository.AuthenticationRepository
+import dev.mobileidentitylab.data.remote.dto.SessionResponse
 import javax.inject.Inject
 
 class FacebookSignInUseCase @Inject constructor(
@@ -13,6 +12,6 @@ class FacebookSignInUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(activity: Activity): SessionResponse {
         val accessToken = credentialProvider.getAccessToken(activity)
-        return repository.signInWithFacebook(FacebookSignInRequest(accessToken))
+        return repository.signInWithFacebook(accessToken)
     }
 }

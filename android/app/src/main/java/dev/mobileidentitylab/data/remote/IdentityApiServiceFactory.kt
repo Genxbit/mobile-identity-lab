@@ -1,5 +1,7 @@
 package dev.mobileidentitylab.data.remote
 
+import dev.mobileidentitylab.domain.repository.PreparedBackend
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -37,17 +39,32 @@ class IdentityApiProvider @Inject constructor(
     private val authorizationInterceptor: BackendAuthorizationInterceptor,
     @Named("api_base_url") baseUrl: String,
 ) {
-    @Volatile private var services = factory.create(baseUrl.trimEnd('/'))
+    private data class Backend(val url: String, val services: IdentityApiServices)
+
+    @Volatile private var backend = Backend(baseUrl.trimEnd('/'), factory.create(baseUrl.trimEnd('/')))
 
     init {
-        authorizationInterceptor.configureBackend(baseUrl)
+        authorizationInterceptor.configureBackend(backend.url)
     }
 
-    fun services(): IdentityApiServices = services
+    val backendUrl: String get() = backend.url
 
-    fun configureBaseUrl(baseUrl: String) {
-        require(baseUrl.startsWith("https://")) { "The Android client requires HTTPS for backend requests" }
-        authorizationInterceptor.configureBackend(baseUrl)
-        services = factory.create(baseUrl.trimEnd('/'))
+    fun services(): IdentityApiServices = backend.services
+
+    fun prepareBackend(baseUrl: String): PreparedBackend {
+        val candidate = buildBackend(baseUrl)
+        return PreparedBackend(candidate.url) {
+            authorizationInterceptor.configureBackend(candidate.url)
+            backend = candidate
+        }
+    }
+
+    private fun buildBackend(baseUrl: String): Backend {
+        val parsed = baseUrl.trim().toHttpUrlOrNull()
+        require(parsed != null && parsed.isHttps && parsed.username.isEmpty() && parsed.password.isEmpty() &&
+            parsed.query == null && parsed.fragment == null
+        ) { "Enter a valid HTTPS backend URL" }
+        val url = parsed.toString().trimEnd('/')
+        return Backend(url, factory.create(url))
     }
 }

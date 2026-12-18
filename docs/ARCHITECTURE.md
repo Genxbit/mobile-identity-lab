@@ -4,14 +4,38 @@
 
 ```mermaid
 flowchart LR
-  UI[Compose identity lab] --> VM[IdentityViewModel / StateFlow]
+  UI[Home, Explore, Session and developer tools] --> VM[IdentityViewModel / StateFlow]
+  UI --> SignInVM[SignInViewModel]
+  UI --> ProfileVM[ProfileViewModel]
+  UI --> RecoveryVM[RecoveryViewModel]
+  UI --> SessionVM[SessionViewModel]
+  UI --> ToolsVM[DeveloperToolsViewModel]
+  UI --> PasskeyVM[PasskeySetupViewModel]
+  UI --> MfaVM[MfaViewModel]
+  UI --> EmailVM[EmailManagementViewModel]
+  MfaVM --> Mfa[Enrollment confirmation and challenge verification]
+  MfaVM --> AccountRepo
+  Mfa --> AccountRepo
+  Mfa --> Session
+  EmailVM --> Email[VerifyEmailUseCase]
+  Email --> AuthRepo
+  Email --> AccountRepo
+  Email --> Session
   VM --> UC[Focused use cases for multi-step flows]
-  VM --> AuthRepo[AuthenticationRepository]
+  SignInVM --> SignIn[SignInUseCase]
+  SignIn --> Session
+  RecoveryVM --> CompleteRecovery[CompleteAccountRecoveryUseCase]
+  CompleteRecovery --> AccountRepo
+  CompleteRecovery --> SessionRepo
+  CompleteRecovery --> Session
+  SignIn --> AuthRepo[AuthenticationRepository]
   VM --> SessionRepo[SessionRepository]
-  VM --> AccountRepo[AccountRepository]
-  VM --> ProfileRepo[ProfileRepository]
+  RecoveryVM --> AccountRepo
+  EmailVM --> AccountRepo[AccountRepository]
+  ProfileVM --> LoadProfile[LoadProtectedProfileUseCase]
+  LoadProfile --> ProfileRepo[ProfileRepository]
   VM --> DeveloperToolsRepo[DeveloperToolsRepository]
-  UC --> AuthRepo
+  ToolsVM --> DeveloperToolsRepo
   AuthRepo --> ApiProvider[Shared runtime API provider]
   SessionRepo --> ApiProvider
   AccountRepo --> ApiProvider
@@ -21,23 +45,25 @@ flowchart LR
   Factory --> Retrofit[Explicit API-family Retrofit interfaces]
   Retrofit --> OkHttp[Shared OkHttp]
   OkHttp --> Ktor[Ktor API]
-  VM --> Google[GoogleCredentialProvider]
+  SignIn --> Google[GoogleCredentialProvider]
   Google --> CredentialMgr[Credential Manager + Google ID token]
-  VM --> Facebook[FacebookCredentialProvider]
+  SignIn --> Facebook[FacebookCredentialProvider]
   Facebook --> MetaSDK[Facebook Login SDK]
-  VM --> OIDC[AppAuth external browser flow]
-  VM --> Passkeys[Passkey use cases]
+  SignIn --> OIDC[AppAuth external browser flow]
+  PasskeyVM --> Passkeys[Passkey use cases]
+  SignIn --> Passkeys
   Passkeys --> CM[Android Credential Manager]
   Passkeys --> AuthRepo
   VM --> Session[SessionManager interface]
   Session --> Storage[TokenStorage interface]
+  SessionVM --> Storage
   Storage --> DataStore[Preferences DataStore]
   Storage --> KeyStore[Android Keystore AES-GCM]
 ```
 
-Android uses five domain repository contracts grouped by responsibility: authentication, session, account, profile, and developer tools. Authentication includes all supported sign-in methods, so adding a provider does not require adding a provider-specific repository. Each contract has its own implementation, while Retrofit methods are grouped into API-family interfaces for authentication, passkeys, providers, sessions, accounts, profile, and backend tools. A singleton API provider shares the configured service set across those repository implementations, so runtime backend URL changes apply consistently. Every Retrofit method declares its endpoint and wire request/response types. Use cases coordinate multi-step flows such as passkey registration/authentication and Google/Facebook sign-in; simple operations use the relevant repository directly. Hilt provides the network client, repositories, provider credential adapters, session manager, and token-storage adapter. Timber is used for sanitized event names only. The Compose screen collects ViewModel state and passes it with named callbacks to stateless content, which has a sample-data preview. Password and test-code fields stay local to the UI and are never sent to Timber.
+Android uses five domain repository contracts grouped by responsibility: authentication, session, account, profile, and developer tools. Authentication includes all supported sign-in methods, so adding a provider does not require adding a provider-specific repository. Each contract has its own implementation, while Retrofit methods are grouped into API-family interfaces for authentication, passkeys, providers, sessions, accounts, profile, and backend tools. A singleton API provider shares the configured service set across those repository implementations, so runtime backend URL changes apply consistently. Every Retrofit method declares its endpoint and wire request/response types. Android repositories construct REST requests and reuse response models when they fit the caller. SessionManager stores credentials and publishes a token-free session snapshot. Use cases coordinate multi-step flows such as passkey registration/authentication and Google/Facebook sign-in; simple operations use the relevant repository directly. Hilt provides the network client, repositories, provider credential adapters, session manager, and token-storage adapter. Timber is used for sanitized event names only. Android presentation is organized into feature packages under presentation/feature. Each feature owns its navigation entries, screens and any feature-specific state or components. AppNavHost in presentation/navigation wires the graphs together. Shared stateless controls live in presentation/components, and the theme lives in presentation/theme. The typed NavHost starts at Home and owns the back stack, including the Explore and Session tabs and the developer panels. Tab switches save and restore state. The auth graph contains method selection and sign-in verification. When the session becomes authenticated, navigation removes the auth graph inclusively and opens the dedicated Signed In destination. Developer panels receive a typed panel argument through the navigation graph. Navigation entries pass named callbacks to screens. Feature screens resolve their own ViewModels, collect state, and render their own loading and errors. Sign-in, recovery, session preferences, MFA, email management, and Age Assurance use destination-scoped Hilt ViewModels. The selected authentication method travels in the typed sign-in route. The shared identity ViewModel stays Activity-scoped for session and backend state, and developer tools retain their latest health and feature-status results across panels. The host registers destinations and owns the back stack. Screen content accepts state and named event handlers and supports previews with sample data. SignInViewModel owns sign-in form state and calls SignInUseCase for credential validation, provider sign-in, and session establishment. RecoveryViewModel calls the account repository to request a code and CompleteAccountRecoveryUseCase to complete recovery and reconcile the active session. AgeAssuranceViewModel persists the selected scenario and runs the simulated request through the account repository. PasskeySetupViewModel owns registration and keeps its result available after logout so the learner can try passkey sign-in. Switching backends or resetting the lab invalidates that result. MfaViewModel owns authenticator setup and challenge UI. EmailManagementViewModel owns verification and simulated email change UI. Their use cases publish successful registration verification and MFA challenge completion through the shared session manager. The session repository owns restoration, refresh, sign-out, and local credential clearing. The shared session lock also coordinates lab session changes and backend switching. The backend switch use case validates the new configuration before clearing the old session. Developer tools discard results from the previous lab generation. IdentityViewModel observes session state and owns shared screen feedback. ProfileViewModel loads and scopes protected profile data to the active session and backend. Refresh and the protected-profile retry run in use cases. SessionViewModel owns the tab’s token-storage preference, and DeveloperToolsViewModel owns backend health checks and feature status. Password fields stay local to the UI until submit, and passwords are passed through as entered.
 
-Google Sign-In obtains a provider-issued ID token through Credential Manager; Facebook Login obtains an access token through Meta's SDK. Both tokens are sent only to explicit typed Retrofit methods. Missing app configuration disables the provider action, and there is no stub fallback. OIDC uses AppAuth to discover an external issuer, launch the system browser, generate state and PKCE values, exchange the authorization code, and return the ID token for server verification. The server-issued nonce is carried through the OIDC and Google flows. Provider SDK results are never logged. Passkey registration and sign-in use a dedicated Credential Manager adapter, with the foreground Activity passed only for the duration of a request. Cancellation or provider failure is not redirected to a stub. Android token storage can be selected as in-memory, intentionally unencrypted Preferences DataStore, or DataStore encrypted with AES-GCM using an Android Keystore key. The choice applies to the next sign-in; an active session keeps its current storage mode. Tokens are restored after the backend URL is configured, then checked with the server and refreshed if the access token is no longer active. Reactive refresh is limited to one retry after a protected-profile HTTP 401. Proactive refresh is best-effort while the app process is alive and uses the server-reported lifetime; it is not a background job. Definitive refresh rejection clears the local credentials, while transient transport/server errors keep them. The manifest disables backup, and Android 11 and Android 12+ rules explicitly exclude the token DataStore file from cloud backup and device transfer. Keystore encryption protects persisted bytes at rest, not tokens in a compromised or running app. MFA-pending sign-in responses carry a short-lived challenge ID but no tokens; the ViewModel sends a typed TOTP verification request, and the session manager stores credentials only after successful verification.
+Google Sign-In obtains a provider-issued ID token through Credential Manager; Facebook Login obtains an access token through Meta's SDK. Both tokens are sent only to explicit typed Retrofit methods. Missing app configuration disables the provider action, and there is no stub fallback. OIDC uses AppAuth to discover an external issuer, launch the system browser, generate state and PKCE values, exchange the authorization code, and return the ID token for server verification. The server-issued nonce is carried through the OIDC and Google flows. Provider SDK results are never logged. Passkey registration and sign-in use a dedicated Credential Manager adapter, with the foreground Activity passed only for the duration of a request. Cancellation or provider failure is not redirected to a stub. Android token storage can be selected as in-memory, intentionally unencrypted Preferences DataStore, or DataStore encrypted with AES-GCM using an Android Keystore key. The choice applies to the next sign-in; an active session keeps its current storage mode. Tokens are restored after the backend URL is configured, then checked with the server and refreshed if the access token is no longer active. Reactive refresh is limited to one retry after a protected-profile HTTP 401. Proactive refresh runs in the app ViewModel scope and uses a monotonic expiry deadline derived from the server-reported lifetime. A change to the session deadline replaces the old timer. Definitive refresh rejection clears the local credentials, while transient transport/server errors keep them. The manifest disables backup, and Android 11 and Android 12+ rules explicitly exclude the token DataStore file from cloud backup and device transfer. Keystore encryption protects persisted bytes at rest, not tokens in a compromised or running app. MFA-pending sign-in responses carry a short-lived challenge ID but no tokens; the MFA use case sends the challenge and code through the account repository, and the session manager stores credentials only after successful verification.
 
 ## iOS
 

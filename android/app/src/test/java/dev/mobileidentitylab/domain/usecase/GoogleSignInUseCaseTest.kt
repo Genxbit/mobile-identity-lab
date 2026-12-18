@@ -1,28 +1,26 @@
 package dev.mobileidentitylab.domain.usecase
 
-import dev.mobileidentitylab.data.remote.dto.GoogleSignInRequest
-import dev.mobileidentitylab.data.remote.dto.NonceResponse
-import dev.mobileidentitylab.data.remote.dto.SessionResponse
 import android.app.Activity
+import dev.mobileidentitylab.data.remote.dto.SessionResponse
 import dev.mobileidentitylab.domain.auth.GoogleCredentialProvider
 import dev.mobileidentitylab.domain.repository.AuthenticationRepository
+import java.lang.reflect.Proxy
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.lang.reflect.Proxy
 
 class GoogleSignInUseCaseTest {
     @Test fun `provider token is passed to the typed Google operation without an email claim`() = runBlocking {
-        var received: GoogleSignInRequest? = null
+        var received: String? = null
         val repository = Proxy.newProxyInstance(
             AuthenticationRepository::class.java.classLoader,
             arrayOf(AuthenticationRepository::class.java),
         ) { _, method, args ->
             when (method.name) {
-                "createGoogleNonce" -> NonceResponse(nonce = "demo-nonce")
+                "createGoogleNonce" -> "demo-nonce"
                 "signInWithGoogle" -> {
-                    received = args[0] as GoogleSignInRequest
+                    received = args[0] as String
                     SessionResponse(message = "simulated sign in", authenticated = true)
                 }
                 else -> error("Unexpected repository call: ${method.name}")
@@ -35,6 +33,6 @@ class GoogleSignInUseCaseTest {
         val result = GoogleSignInUseCase(repository, credentialProvider)(Activity())
 
         assertTrue(result.authenticated)
-        assertEquals("provider-issued-token", received?.idToken)
+        assertEquals("provider-issued-token", received)
     }
 }

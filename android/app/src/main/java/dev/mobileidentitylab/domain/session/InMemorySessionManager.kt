@@ -5,8 +5,12 @@ import dev.mobileidentitylab.domain.model.TokenStorageMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 interface TokenStorage {
     suspend fun save(accessToken: String?, refreshToken: String?, mode: TokenStorageMode)
@@ -22,7 +26,12 @@ data class StoredTokens(val accessToken: String, val refreshToken: String, val m
 
 interface SessionManager {
     val state: StateFlow<SessionSnapshot>
-    suspend fun acceptSession(response: SessionResponse, mode: TokenStorageMode)
+    suspend fun acceptSession(
+        response: SessionResponse,
+        mode: TokenStorageMode,
+        expiresAt: TimeMark? = null,
+    ): SessionSnapshot
+    fun updateMfaStatus(userId: String?, enabled: Boolean)
     suspend fun endSession(status: String, message: String)
     suspend fun clear()
 }
@@ -35,6 +44,8 @@ data class SessionSnapshot(
     val simulated: Boolean = true,
     val requiresMfa: Boolean = false,
     val challengeId: String? = null,
+    val expiresAt: TimeMark? = null,
+    val mfaEnabled: Boolean = false,
 )
 
 @Singleton
@@ -42,10 +53,36 @@ class InMemorySessionManager @Inject constructor(private val tokenStorage: Token
     private val mutableState = MutableStateFlow(SessionSnapshot())
     override val state: StateFlow<SessionSnapshot> = mutableState.asStateFlow()
 
-    override suspend fun acceptSession(response: SessionResponse, mode: TokenStorageMode) {
-        if (response.requiresMfa) tokenStorage.clear()
-        else if (response.accessToken != null || response.refreshToken != null) tokenStorage.save(response.accessToken, response.refreshToken, mode)
-        mutableState.value = SessionSnapshot(response.sessionStatus, response.userId, response.message, response.authenticated, response.simulated, response.requiresMfa, response.challengeId)
+    override suspend fun acceptSession(
+        response: SessionResponse,
+        mode: TokenStorageMode,
+        expiresAt: TimeMark?,
+    ): SessionSnapshot {
+        val deadline = expiresAt ?: response.expiresInSeconds?.let { TimeSource.Monotonic.markNow() + it.seconds }
+        if (response.requiresMfa) {
+            tokenStorage.clear()
+        } else if (response.accessToken != null || response.refreshToken != null) {
+            tokenStorage.save(response.accessToken, response.refreshToken, mode)
+        }
+        val snapshot = SessionSnapshot(
+            status = response.sessionStatus,
+            userId = response.userId,
+            message = response.message,
+            authenticated = response.authenticated,
+            simulated = response.simulated,
+            requiresMfa = response.requiresMfa,
+            challengeId = response.challengeId,
+            expiresAt = deadline,
+            mfaEnabled = response.mfaEnabled,
+        )
+        mutableState.value = snapshot
+        return snapshot
+    }
+
+    override fun updateMfaStatus(userId: String?, enabled: Boolean) {
+        mutableState.update { session ->
+            if (session.authenticated && session.userId == userId) session.copy(mfaEnabled = enabled) else session
+        }
     }
 
     override suspend fun endSession(status: String, message: String) {

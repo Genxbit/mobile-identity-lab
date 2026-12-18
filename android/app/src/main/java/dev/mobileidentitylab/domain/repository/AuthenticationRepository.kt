@@ -1,19 +1,20 @@
 package dev.mobileidentitylab.domain.repository
 
-import dev.mobileidentitylab.data.remote.dto.*
+import dev.mobileidentitylab.data.remote.dto.OperationResponse
+import dev.mobileidentitylab.data.remote.dto.PasskeyOptionsResponse
+import dev.mobileidentitylab.data.remote.dto.SessionResponse
 
-/** Identity proofing and sign-in operations across the lab's supported methods. */
 interface AuthenticationRepository {
-    suspend fun register(request: CredentialsRequest): SessionResponse
-    suspend fun login(request: CredentialsRequest): SessionResponse
-    suspend fun verifyEmail(request: EmailVerificationRequest): OperationResponse
+    suspend fun register(email: String, password: String): SessionResponse
+    suspend fun login(email: String, password: String): SessionResponse
+    suspend fun verifyEmail(code: String? = null): OperationResponse
     suspend fun getPasskeyRegistrationOptions(): PasskeyOptionsResponse
-    suspend fun verifyPasskeyRegistration(request: PasskeyVerificationRequest): OperationResponse
+    suspend fun verifyPasskeyRegistration(ceremonyId: String, credentialJson: String)
     suspend fun getPasskeyAuthenticationOptions(): PasskeyOptionsResponse
-    suspend fun verifyPasskeyAuthentication(request: PasskeyVerificationRequest): SessionResponse
-    suspend fun createGoogleNonce(): NonceResponse
-    suspend fun signInWithGoogle(request: GoogleSignInRequest): SessionResponse
-    suspend fun signInWithFacebook(request: FacebookSignInRequest): SessionResponse
-    suspend fun createOidcNonce(): NonceResponse
-    suspend fun signInWithOidc(request: OidcSignInRequest): SessionResponse
+    suspend fun verifyPasskeyAuthentication(ceremonyId: String, credentialJson: String): SessionResponse
+    suspend fun createGoogleNonce(): String
+    suspend fun signInWithGoogle(idToken: String): SessionResponse
+    suspend fun signInWithFacebook(accessToken: String): SessionResponse
+    suspend fun createOidcNonce(): String
+    suspend fun signInWithOidc(idToken: String): SessionResponse
 }

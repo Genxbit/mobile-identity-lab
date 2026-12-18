@@ -25,7 +25,9 @@ object NetworkModule {
 
     @Provides
     @Named(API_BASE_URL)
-    fun provideApiBaseUrl(): String = BuildConfig.API_BASE_URL
+    fun provideApiBaseUrl(): String = BuildConfig.API_BASE_URL.also {
+        require(it.startsWith("https://")) { "The Android client requires HTTPS for backend requests" }
+    }
 }
 
 const val API_BASE_URL = "api_base_url"

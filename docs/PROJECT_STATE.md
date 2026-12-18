@@ -6,7 +6,7 @@
 
 ## Phase 2 delivered
 
-- Android Compose identity interface with backend URL configuration, authentication methods, session and account controls, feature status, and a sanitized event log.
+- Android Compose identity interface with backend URL configuration, authentication methods, session and account controls, and feature status.
 - Retrofit endpoints grouped by API family and five Android repository contracts for authentication, session, account, profile, and developer tools. Multi-step authentication flows use focused use cases.
 - Hilt dependency injection, OkHttp networking, Timber logging, StateFlow UI state, focused Google/Facebook credential-provider interfaces, passkey/session/token-storage interfaces, and an AppAuth OIDC browser flow.
 - Ktor endpoint coverage for email/password, provider sign-in, sessions and refresh, MFA, recovery, email changes/verification, simulated age-assurance scenario, protected profile, and development controls. Phase 6 replaced the simulated passkey endpoints with the WebAuthn service.
@@ -29,7 +29,7 @@
 
 ## Phase 3 delivered
 
-**Demo-oriented Android UI.** The interface has Home, Explore, and Session destinations; guided sign-in and demo verification; protected profile reveal; and dedicated Explore flows for passkeys, MFA, recovery, email, and Age Signals. Session experiments are grouped under the active session. Developer tools are limited to backend connection, feature status, event log, and demo reset. Screen copy is in Android resources, colors use the shared Material theme, and screen content has Compose previews. Phase 3 did not add real authentication or change backend contracts. See the [implementation roadmap](ROADMAP.md).
+**Demo-oriented Android UI.** The interface has Home, Explore, and Session destinations; guided sign-in and demo verification; protected profile reveal; and dedicated Explore flows for passkeys, MFA, recovery, email, and Age Signals. Session experiments are grouped under the active session. Developer tools are limited to backend connection, feature status, and demo reset. Screen copy is in Android resources, colors use the shared Material theme, and screen content has Compose previews. Phase 3 did not add real authentication or change backend contracts. See the [implementation roadmap](ROADMAP.md).
 
 See the [design reference](design/phase-3-android/README.md).
 
