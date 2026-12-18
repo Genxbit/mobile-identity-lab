@@ -29,7 +29,6 @@ internal data class SignInRoute(val method: AuthenticationMethod = Authenticatio
 
 internal fun NavGraphBuilder.signInNavigation(
     navigator: AppNavigator,
-    onLeaveEmailVerification: (NavBackStackEntry) -> Unit,
     onExitToSession: (NavBackStackEntry) -> Unit,
 ) {
     navigation<AuthGraph>(startDestination = SignInMethodsRoute) {
@@ -41,7 +40,6 @@ internal fun NavGraphBuilder.signInNavigation(
         composable<SignInRoute> { entry ->
             SignInScreen(
                 chrome = navigator.chrome(entry),
-                onLeaveEmailVerification = { onLeaveEmailVerification(entry) },
                 onLeaveAuthenticator = { onExitToSession(entry) },
                 onSignedIn = { navigator.completeSignIn(entry) },
             )

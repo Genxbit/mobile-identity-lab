@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -18,7 +17,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -46,7 +44,6 @@ internal fun AppScaffold(
     chrome: DestinationChrome,
     tab: IdentityTab? = null,
     busy: Boolean = false,
-    showsSimulationLabel: Boolean = false,
     onBack: (() -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
@@ -70,7 +67,6 @@ internal fun AppScaffold(
                     }
                 },
                 actions = {
-                    if (showsSimulationLabel) SimulationLabel()
                     if (tab != null) FilledIconButton(
                         onClick = chrome.onOpenTools,
                         enabled = !busy,
@@ -127,18 +123,6 @@ private fun IdentityNavigationBar(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SimulationLabel() {
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
-        Text(
-            stringResource(R.string.simulated),
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            style = MaterialTheme.typography.labelLarge,
-        )
     }
 }
 

@@ -23,6 +23,8 @@ import dev.mobileidentitylab.presentation.components.DemoPageLayout
 import dev.mobileidentitylab.presentation.components.IdentityErrorDialog
 import dev.mobileidentitylab.presentation.components.JourneyHero
 import dev.mobileidentitylab.presentation.components.SessionStatus
+import dev.mobileidentitylab.presentation.feature.email.EmailVerificationScreen
+import dev.mobileidentitylab.presentation.feature.identity.needsEmailVerification
 import dev.mobileidentitylab.presentation.feature.identity.IdentityViewModel
 import dev.mobileidentitylab.presentation.feature.identity.canOpenProfile
 import dev.mobileidentitylab.presentation.navigation.AppScaffold
@@ -38,6 +40,12 @@ internal fun HomeScreen(
     viewModel: IdentityViewModel = activityViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (state.session.needsEmailVerification) {
+        EmailVerificationScreen(chrome, state.isLoading)
+        IdentityErrorDialog(state.operationError, onClose = viewModel::clearOperationError)
+        return
+    }
 
     AppScaffold(chrome, tab = IdentityTab.Home, busy = state.isLoading) { modifier ->
         HomeContent(

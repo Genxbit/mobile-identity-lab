@@ -53,7 +53,9 @@
     <string name="add_this_key_to_authenticator">Add this key to your authenticator app, then enter its current code to confirm setup.</string>
     <string name="enter_authenticator_code_to_continue_sign_in">Enter the current code from your authenticator app to finish signing in.</string>
     <string name="confirm_the_change_with_the_demo_code">Confirm the change with the demo code.</string>
-    <string name="confirm_your_demo_email_address">Confirm your demo email address.</string>
+    <string name="verification_delivery_notice">Delivery is simulated. No email was sent. This code cannot prove mailbox access.</string>
+    <string name="local_development_code">Local development code</string>
+    <string name="verification_code">Verification code</string>
     <string name="continue_action">Continue</string>
     <string name="verified_account">Verified account</string>
     <string name="continue_to_sign_in">Continue to sign in</string>
@@ -153,7 +155,6 @@
     <string name="simulated_session">Simulated session</string>
     <string name="start_a_demo">Start a demo</string>
     <string name="start_a_demo_to_explore_a_simulated_session">Start a demo to explore a simulated session.</string>
-    <string name="start_demo_email_verification">Start demo email verification</string>
     <string name="start_demo_recovery">Start demo recovery</string>
     <string name="test_email">Test email</string>
     <string name="test_password">Test password</string>
@@ -175,7 +176,7 @@
     <string name="use_the_code_shown_in_this_demo">Use the code shown in this demo.</string>
     <string name="verification_needed">Verification needed</string>
     <string name="verify">Verify</string>
-    <string name="verify_demo_email">Verify demo email</string>
+    <string name="verify_your_email">Verify your email</string>
     <string name="verify_email">Verify email</string>
     <string name="verify_it_s_you">Verify it’s you</string>
     <string name="you_re_signed_in">You’re signed in</string>

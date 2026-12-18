@@ -26,7 +26,7 @@ internal fun AgeAssuranceScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    AppScaffold(chrome, busy = state.running, showsSimulationLabel = true) { modifier ->
+    AppScaffold(chrome, busy = state.running) { modifier ->
         AgeAssuranceContent(state, viewModel::selectScenario, viewModel::runDemo, modifier)
     }
     IdentityErrorDialog(message = state.error, onClose = viewModel::clearError)

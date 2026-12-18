@@ -33,7 +33,7 @@ internal fun ProtectAccountScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    AppScaffold(chrome, busy = state.busy, showsSimulationLabel = true) { modifier ->
+    AppScaffold(chrome, busy = state.busy) { modifier ->
         ProtectAccountContent(
             state = state,
             onEnrollMfa = viewModel::enroll,

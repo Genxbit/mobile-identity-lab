@@ -13,6 +13,6 @@ internal data object ManageEmailRoute : AppDestination
 
 internal fun NavGraphBuilder.emailNavigation(navigator: AppNavigator) {
     composable<ManageEmailRoute> { entry ->
-        EmailDetailsScreen(navigator.chrome(entry), EmailMode.Change)
+        EmailDetailsScreen(navigator.chrome(entry))
     }
 }

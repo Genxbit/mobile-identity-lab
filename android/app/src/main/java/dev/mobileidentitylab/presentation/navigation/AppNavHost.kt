@@ -79,7 +79,6 @@ internal fun NavGraphBuilder.appNavigation(navigation: AppNavigator) {
     homeNavigation(navigation, onStartDemo = ::startDemo)
     signInNavigation(
         navigation,
-        onLeaveEmailVerification = { source -> navigation.replaceFrom(source, HomeRoute, HomeRoute) },
         onExitToSession = { source -> navigation.replaceFrom(source, SessionRoute, HomeRoute) },
     )
     profileNavigation(navigation, onStartDemo = ::startDemo)

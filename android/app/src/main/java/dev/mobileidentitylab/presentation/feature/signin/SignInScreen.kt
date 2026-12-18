@@ -16,8 +16,6 @@ import dev.mobileidentitylab.data.auth.OidcAuthorizationActivity
 import dev.mobileidentitylab.domain.model.AuthenticationMethod
 import dev.mobileidentitylab.presentation.components.DemoPageLayout
 import dev.mobileidentitylab.presentation.components.IdentityErrorDialog
-import dev.mobileidentitylab.presentation.feature.email.EmailDetailsScreen
-import dev.mobileidentitylab.presentation.feature.email.EmailMode
 import dev.mobileidentitylab.presentation.feature.identity.IdentityViewModel
 import dev.mobileidentitylab.presentation.feature.identity.canOpenProfile
 import dev.mobileidentitylab.presentation.feature.identity.needsEmailVerification
@@ -33,7 +31,6 @@ import dev.mobileidentitylab.presentation.theme.IdentityLabTheme
 @Composable
 internal fun SignInScreen(
     chrome: DestinationChrome,
-    onLeaveEmailVerification: () -> Unit,
     onLeaveAuthenticator: () -> Unit,
     onSignedIn: () -> Unit,
     viewModel: SignInViewModel = hiltViewModel(),
@@ -42,9 +39,8 @@ internal fun SignInScreen(
     val shared by identity.uiState.collectAsStateWithLifecycle()
     val session = shared.session
     when {
-        session.needsEmailVerification -> return EmailDetailsScreen(chrome, EmailMode.Verify, onBack = onLeaveEmailVerification)
         session.needsVerification -> return MfaVerificationScreen(chrome, onLeaveChallenge = onLeaveAuthenticator)
-        session.canOpenProfile -> return LaunchedEffect(Unit) { onSignedIn() }
+        session.needsEmailVerification || session.canOpenProfile -> return LaunchedEffect(Unit) { onSignedIn() }
     }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()

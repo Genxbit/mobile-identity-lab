@@ -10,6 +10,7 @@ import dev.mobileidentitylab.domain.usecase.VerifyEmailUseCase
 import dev.mobileidentitylab.presentation.components.UiText
 import dev.mobileidentitylab.presentation.components.toOperationError
 import dev.mobileidentitylab.presentation.feature.identity.canOpenProfile
+import dev.mobileidentitylab.presentation.feature.identity.needsEmailVerification
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,13 @@ internal class EmailManagementViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            var pending = sessions.state.value.takeIf { it.needsEmailVerification }
             sessions.state.collect { session ->
+                val next = session.takeIf { it.needsEmailVerification }
+                if (pending !== next) {
+                    pending = next
+                    state.value = EmailManagementUiState(signedIn = session.canOpenProfile)
+                }
                 if (!session.canOpenProfile && state.value.signedIn) {
                     savedStateHandle.remove<String>(NewEmailKey)
                     state.value = EmailManagementUiState()
@@ -47,9 +54,14 @@ internal class EmailManagementViewModel @Inject constructor(
         state.update { it.copy(newEmail = email) }
     }
 
-    fun requestVerification() = submit(EmailOperation.RequestVerification) {
-        val demoCode = emailVerification.requestCode()
-        state.update { it.copy(prompt = EmailCodePrompt(demoCode)) }
+    fun requestVerification() {
+        if (!sessions.state.value.needsEmailVerification || state.value.prompt != null) return
+        submit(EmailOperation.RequestVerification) {
+            val pending = sessions.state.value
+            val demoCode = emailVerification.requestCode()
+            if (sessions.state.value !== pending) return@submit
+            state.update { it.copy(prompt = EmailCodePrompt(demoCode)) }
+        }
     }
 
     fun verifyEmail(code: String) = confirmCode(code, emailVerification::verify)
@@ -88,17 +100,21 @@ internal class EmailManagementViewModel @Inject constructor(
             completionMessage = null,
             prompt = current.prompt.takeIf { operation == EmailOperation.Confirm },
         )
+        val owner = sessions.state.value
         viewModelScope.launch {
             try {
                 request()
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
+                if (sessions.state.value !== owner) return@launch
                 Timber.w("Email operation failed: %s", operation.name)
                 val message = error.toOperationError()
                 state.update { it.copy(error = message) }
             } finally {
-                state.update { it.copy(operation = null) }
+                if (sessions.state.value === owner || !owner.needsEmailVerification) {
+                    state.update { it.copy(operation = null) }
+                }
             }
         }
     }

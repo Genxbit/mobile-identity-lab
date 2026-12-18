@@ -36,7 +36,7 @@ internal fun RecoveryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    AppScaffold(chrome, busy = state.busy, showsSimulationLabel = true) { modifier ->
+    AppScaffold(chrome, busy = state.busy) { modifier ->
         RecoveryContent(
             state = state,
             onStart = viewModel::start,

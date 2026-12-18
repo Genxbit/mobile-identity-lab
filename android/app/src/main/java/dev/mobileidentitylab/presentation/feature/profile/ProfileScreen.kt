@@ -43,7 +43,7 @@ internal fun ProtectedProfileScreen(
         viewModel.load(shared.refreshStrategy, shared.rotateRefreshToken)
     }
 
-    AppScaffold(chrome, busy = state.loading || shared.isLoading, showsSimulationLabel = true) { modifier ->
+    AppScaffold(chrome, busy = state.loading || shared.isLoading) { modifier ->
         ProtectedProfileContent(
             state = state,
             onLoadProtectedProfile = { viewModel.load(shared.refreshStrategy, shared.rotateRefreshToken, retry = true) },
