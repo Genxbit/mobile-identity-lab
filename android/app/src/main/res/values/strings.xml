@@ -33,8 +33,8 @@
     <string name="cancel">Cancel</string>
     <string name="email_change_description">Change the email on this demo account.</string>
     <string name="email_change_sign_in">Sign in and verify your email before requesting a change.</string>
-    <string name="email_change_simulation">This is simulated. No email is sent and mailbox access is not verified.</string>
-    <string name="simulated_verification_code">Simulated verification code</string>
+    <string name="email_change_simulation">Confirmation changes your account email. Delivery is simulated. No email is sent.</string>
+    <string name="simulated_verification_code">Development verification code</string>
     <string name="check_health">Check health</string>
     <string name="choose_a_sign_in_method">Choose a sign-in method</string>
     <string name="choose_age_range">Choose a demo scenario</string>
@@ -54,7 +54,7 @@
     <string name="confirm_the_change_with_the_demo_code">Confirm the change with the demo code.</string>
     <string name="confirm_your_demo_email_address">Confirm your demo email address.</string>
     <string name="continue_action">Continue</string>
-    <string name="continue_demo">Continue demo</string>
+    <string name="verified_account">Verified account</string>
     <string name="continue_to_sign_in">Continue to sign in</string>
     <string name="continue_verification">Continue verification</string>
     <string name="couldn_t_reach_the_demo_backend">Couldn’t reach the demo backend</string>

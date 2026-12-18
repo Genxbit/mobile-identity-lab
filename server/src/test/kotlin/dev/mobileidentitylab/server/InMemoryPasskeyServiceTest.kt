@@ -83,6 +83,9 @@ class InMemoryPasskeyServiceTest {
             ),
         )
 
+        val change = accounts.requestEmailChange(account.accessToken, EmailChangeRequest("changed@example.test"))
+        accounts.confirmEmailChange(account.accessToken, EmailVerificationRequest(change.demoCode))
+        accounts.register(CredentialRequest("one@example.test", PASSWORD))
         val authentication = passkeys.authenticationOptions()
         val session = passkeys.verifyAuthentication(
             PasskeyVerificationRequest(
@@ -91,7 +94,8 @@ class InMemoryPasskeyServiceTest {
             ),
         )
         assertTrue(session.authenticated)
-        assertEquals("one@example.test", session.userId)
+        assertEquals(account.accountId, session.accountId)
+        assertEquals("changed@example.test", session.email)
         assertTrue(accounts.profile(session.accessToken).profile.containsKey("email"))
     }
 

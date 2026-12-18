@@ -37,8 +37,19 @@ internal class AppNavigator(private val controller: NavController) {
         }
     }
 
+    fun finishFlowAtHome(source: NavBackStackEntry, graph: AppDestination) {
+        if (!isCurrent(source)) return
+        controller.popBackStack(graph, inclusive = true)
+        controller.currentBackStackEntry?.let { selectTab(it, IdentityTab.Home) }
+    }
+
     private fun selectTab(source: NavBackStackEntry, tab: IdentityTab) {
         if (!isCurrent(source) || source.destination.hasRoute(tab.route::class)) return
+        if (tab == IdentityTab.Home) {
+            // Home stays at the root. Restoring it can reopen the tab just saved above it.
+            controller.popBackStack(tab.route, inclusive = false, saveState = true)
+            return
+        }
         controller.navigate(tab.route) {
             popUpTo(controller.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true

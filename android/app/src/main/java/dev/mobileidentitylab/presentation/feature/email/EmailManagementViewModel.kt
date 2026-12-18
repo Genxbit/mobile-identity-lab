@@ -66,7 +66,7 @@ internal class EmailManagementViewModel @Inject constructor(
 
     fun confirmEmailChange(code: String) {
         if (!sessions.state.value.canOpenProfile || code.length != 6) return
-        confirmCode(code) { accounts.verifyEmail(it).message }
+        confirmCode(code, emailVerification::confirmChange)
     }
 
     private fun confirmCode(code: String, confirm: suspend (String) -> String) {

@@ -15,7 +15,7 @@ internal class MfaUseCase @Inject constructor(
     suspend fun confirmEnrollment(code: String) {
         val session = sessions.state.value
         check(session.authenticated)
-        accounts.confirmMfaEnrollment(code.trim())?.let { sessions.updateMfaStatus(session.userId, it) }
+        accounts.confirmMfaEnrollment(code.trim())?.let { sessions.updateMfaStatus(session.accountId ?: session.userId, it) }
     }
 
     suspend fun cancelChallenge() {

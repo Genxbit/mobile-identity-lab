@@ -1,4 +1,6 @@
 struct SessionResponse: Decodable {
+    var accountId: String?
+    var email: String?
     let simulated: Bool
     let authenticated: Bool
     let sessionStatus: String
@@ -12,6 +14,8 @@ struct SessionResponse: Decodable {
 }
 
 struct OperationResponse: Decodable {
+    var accountId: String?
+    var email: String?
     let simulated: Bool
     let message: String
     let demoCode: String?

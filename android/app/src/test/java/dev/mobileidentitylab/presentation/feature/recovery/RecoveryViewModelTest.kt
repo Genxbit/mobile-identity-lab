@@ -35,6 +35,7 @@ class RecoveryViewModelTest {
             status = "authenticated", authenticated = true, userId = "learner@example.test",
         ))
         override suspend fun acceptSession(response: SessionResponse, mode: TokenStorageMode, expiresAt: TimeMark?) = error("Unexpected session")
+        override fun updateEmail(accountId: String, email: String) = Unit
         override fun updateMfaStatus(userId: String?, enabled: Boolean) = Unit
         override suspend fun endSession(status: String, message: String) = error("Unexpected session end")
         override suspend fun clear() { state.value = SessionSnapshot() }

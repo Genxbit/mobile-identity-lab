@@ -112,7 +112,7 @@ internal fun SessionContent(
                     overlineContent = { Text(stringResource(R.string.simulated_session)) },
                     headlineContent = { Text(stringResource(R.string.demo_account)) },
                     supportingContent = {
-                        Text(session.userId.orEmpty().ifBlank { stringResource(R.string.test_email_placeholder) })
+                        Text((session.email ?: session.userId).orEmpty().ifBlank { stringResource(R.string.test_email_placeholder) })
                     },
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

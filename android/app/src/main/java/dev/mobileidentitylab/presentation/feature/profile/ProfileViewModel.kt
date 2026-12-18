@@ -28,7 +28,7 @@ internal class ProfileViewModel @Inject constructor(
     private val sessions: SessionManager,
     private val lab: LabGeneration,
 ) : ViewModel() {
-    private data class Owner(val userId: String?, val generation: Long)
+    private data class Owner(val accountId: String?, val email: String?, val generation: Long)
     private data class Request(
         val owner: Owner? = null,
         val details: ProfileResponse? = null,
@@ -87,5 +87,5 @@ internal class ProfileViewModel @Inject constructor(
     fun clearError() = request.update { it.copy(error = null) }
 
     private fun owner(session: SessionSnapshot, generation: Long): Owner? =
-        if (session.canOpenProfile) Owner(session.userId, generation) else null
+        if (session.canOpenProfile) Owner(session.accountId ?: session.userId, session.email, generation) else null
 }

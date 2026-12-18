@@ -31,6 +31,7 @@ interface SessionManager {
         mode: TokenStorageMode,
         expiresAt: TimeMark? = null,
     ): SessionSnapshot
+    fun updateEmail(accountId: String, email: String)
     fun updateMfaStatus(userId: String?, enabled: Boolean)
     suspend fun endSession(status: String, message: String)
     suspend fun clear()
@@ -39,6 +40,8 @@ interface SessionManager {
 data class SessionSnapshot(
     val status: String = "anonymous",
     val userId: String? = null,
+    val accountId: String? = null,
+    val email: String? = null,
     val message: String = "No session",
     val authenticated: Boolean = false,
     val simulated: Boolean = true,
@@ -67,6 +70,8 @@ class InMemorySessionManager @Inject constructor(private val tokenStorage: Token
         val snapshot = SessionSnapshot(
             status = response.sessionStatus,
             userId = response.userId,
+            accountId = response.accountId,
+            email = response.email,
             message = response.message,
             authenticated = response.authenticated,
             simulated = response.simulated,
@@ -79,9 +84,16 @@ class InMemorySessionManager @Inject constructor(private val tokenStorage: Token
         return snapshot
     }
 
+    override fun updateEmail(accountId: String, email: String) {
+        mutableState.update { session ->
+            if (session.authenticated && session.accountId == accountId) session.copy(userId = email, email = email)
+            else session
+        }
+    }
+
     override fun updateMfaStatus(userId: String?, enabled: Boolean) {
         mutableState.update { session ->
-            if (session.authenticated && session.userId == userId) session.copy(mfaEnabled = enabled) else session
+            if (session.authenticated && (session.accountId ?: session.userId) == userId) session.copy(mfaEnabled = enabled) else session
         }
     }
 

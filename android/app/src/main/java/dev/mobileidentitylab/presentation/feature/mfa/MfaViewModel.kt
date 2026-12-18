@@ -26,12 +26,12 @@ internal class MfaViewModel @Inject constructor(
     private val mfa: MfaUseCase,
     private val sessions: SessionManager,
 ) : ViewModel() {
-    private data class Setup(val userId: String?, val secret: String, val provisioningUri: String?)
+    private data class Setup(val accountId: String?, val secret: String, val provisioningUri: String?)
     private data class Operation(val setup: Setup? = null, val busy: Boolean = false, val error: UiText? = null)
 
     private val operation = MutableStateFlow(Operation())
     val uiState = combine(sessions.state, operation) { session, action ->
-        val setup = action.setup?.takeIf { session.canOpenProfile && session.userId == it.userId && !session.mfaEnabled }
+        val setup = action.setup?.takeIf { session.canOpenProfile && (session.accountId ?: session.userId) == it.accountId && !session.mfaEnabled }
         MfaUiState(
             signedIn = session.canOpenProfile,
             enabled = session.canOpenProfile && session.mfaEnabled,
@@ -49,14 +49,14 @@ internal class MfaViewModel @Inject constructor(
         submit {
             val setup = accounts.enrollMfa()
             val secret = checkNotNull(setup.secret)
-            operation.update { it.copy(setup = Setup(session.userId, secret, setup.provisioningUri)) }
+            operation.update { it.copy(setup = Setup(session.accountId ?: session.userId, secret, setup.provisioningUri)) }
         }
     }
 
     fun confirmEnrollment(code: String) {
         val session = sessions.state.value
         val setup = operation.value.setup ?: return
-        if (!session.canOpenProfile || session.userId != setup.userId || code.trim().length != 6) return
+        if (!session.canOpenProfile || (session.accountId ?: session.userId) != setup.accountId || code.trim().length != 6) return
 
         submit {
             mfa.confirmEnrollment(code)

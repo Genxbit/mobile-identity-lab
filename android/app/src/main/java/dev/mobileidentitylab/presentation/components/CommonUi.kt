@@ -4,11 +4,14 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -20,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,11 +32,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.domain.session.SessionSnapshot
 import dev.mobileidentitylab.presentation.feature.identity.canOpenProfile
+import dev.mobileidentitylab.presentation.feature.identity.needsEmailVerification
 import dev.mobileidentitylab.presentation.feature.identity.needsVerification
 
 @Composable
@@ -42,8 +48,12 @@ internal fun DemoButton(
     onClick: () -> Unit,
     loading: Boolean = false,
     modifier: Modifier = Modifier,
+    leadingIcon: Int? = null,
 ) {
     Button(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+        if (!loading && leadingIcon != null) {
+            Icon(painterResource(leadingIcon), null, Modifier.padding(end = 8.dp).size(20.dp))
+        }
         ActionLabel(label, loading)
     }
 }
@@ -63,7 +73,11 @@ internal fun SecondaryDemoButton(
 @Composable
 private fun ActionLabel(label: String, loading: Boolean) {
     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-    Text(label, Modifier.padding(start = if (loading) 8.dp else 0.dp))
+    Text(
+        label,
+        Modifier.padding(start = if (loading) 8.dp else 0.dp),
+        style = MaterialTheme.typography.titleMedium,
+    )
 }
 
 @Composable
@@ -141,7 +155,11 @@ internal fun JourneyHero(
     spacing: Dp = 25.dp,
     headingModifier: Modifier = Modifier,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing)) {
+    Column(
+        modifier,
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        horizontalAlignment = if (compact) Alignment.Start else Alignment.CenterHorizontally,
+    ) {
         IdentityArtwork(signedIn, compact)
         JourneyHeading(title, hero = !compact, modifier = headingModifier)
     }
@@ -161,25 +179,38 @@ internal fun IdentityArtwork(signedIn: Boolean, compact: Boolean = false) {
             else -> R.drawable.demo_card_locked
         }),
         contentDescription = null,
-        modifier = Modifier.fillMaxWidth().height(if (compact) 140.dp else 246.dp),
+        modifier = if (compact) Modifier.fillMaxWidth().height(140.dp)
+        else Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1.5f),
     )
 }
 
 @Composable
 internal fun SessionStatus(session: SessionSnapshot, modifier: Modifier = Modifier) {
     val label = when {
-        session.needsVerification -> stringResource(R.string.verification_needed)
-        session.canOpenProfile -> stringResource(R.string.simulated_session)
+        session.needsVerification || session.needsEmailVerification -> stringResource(R.string.verification_needed)
+        session.canOpenProfile -> stringResource(if (session.simulated) R.string.simulated_session else R.string.verified_account)
         session.status == "expired" -> stringResource(R.string.session_expired)
         session.status == "revoked" -> stringResource(R.string.session_ended)
         else -> stringResource(R.string.signed_out)
     }
     Surface(
         modifier = modifier,
-        color = if (session.canOpenProfile) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         shape = CircleShape,
     ) {
-        Text(label, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val icon = when {
+                !session.canOpenProfile -> R.drawable.ic_status_lock
+                session.simulated -> R.drawable.ic_demo_flask
+                else -> R.drawable.ic_status_verified
+            }
+            Icon(painterResource(icon), null, Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
@@ -188,7 +219,8 @@ internal fun JourneyHeading(text: String, hero: Boolean = false, modifier: Modif
     Text(
         text = text,
         modifier = modifier.semantics { heading() },
-        style = if (hero) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineLarge,
+        textAlign = if (hero) TextAlign.Center else TextAlign.Start,
+        style = MaterialTheme.typography.headlineLarge,
     )
 }
 

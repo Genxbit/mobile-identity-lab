@@ -363,8 +363,12 @@ let completed: OperationResponse = try await accounts.completeRecovery(
 )
 ```
 
-## Simulated identity features
+## Email changes and age assurance
 
-Email change and age assurance are API demonstrations only. Email change does not update the account identity; age assurance does not verify age or affect access. See the [feature matrix](FEATURE_MATRIX.md) for status and limitations.
+Use **Explore → Manage your email** while signed in. Both apps request a change with `POST /api/v1/email/change` and confirm with `POST /api/v1/email/verify` in the same session. Enter the development code within ten minutes. Five incorrect attempts invalidate it. Delivery is simulated and proves no mailbox access.
+
+After confirmation, sign in with the new email and the existing password. Provider-only accounts keep their existing sign-in method. The stable account ID preserves sessions, MFA and passkey associations. Changes last until the in-memory lab is reset or restarted.
+
+Age assurance does not verify age or affect access. See the [feature matrix](FEATURE_MATRIX.md) for status and limitations.
 
 The platform-independent endpoint definitions are in [OpenAPI](api/openapi.yaml); setup instructions are grouped by enabler in the [README](../README.md#optional-sign-in-setup).

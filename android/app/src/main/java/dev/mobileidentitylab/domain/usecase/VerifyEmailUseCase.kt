@@ -13,6 +13,14 @@ internal class VerifyEmailUseCase @Inject constructor(
     private val sessions: SessionManager,
     private val tokenStorage: TokenStorage,
 ) {
+    suspend fun confirmChange(code: String): String {
+        val owner = checkNotNull(sessions.state.value.accountId)
+        val result = accounts.verifyEmail(code.trim())
+        check(!result.simulated && result.accountId == owner)
+        sessions.updateEmail(owner, checkNotNull(result.email))
+        return result.message
+    }
+
     suspend fun requestCode(): String? =
         if (sessions.state.value.status == PendingEmailVerification) authentication.verifyEmail().demoCode
         else accounts.verifyEmail().demoCode
@@ -32,6 +40,8 @@ internal class VerifyEmailUseCase @Inject constructor(
                 message = result.message,
                 authenticated = true,
                 userId = current.userId,
+                accountId = current.accountId,
+                email = current.email,
                 sessionStatus = "authenticated",
             ),
             mode,

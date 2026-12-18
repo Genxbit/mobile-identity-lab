@@ -41,9 +41,9 @@ class InMemoryPasskeyService(
     private val clock: Clock = Clock.systemUTC(),
     private val ceremonyTtlSeconds: Long = 180L,
 ) : PasskeyService {
-    private data class Registration(val email: String, val request: com.yubico.webauthn.data.PublicKeyCredentialCreationOptions, val expiresAt: Instant)
+    private data class Registration(val accountId: String, val request: com.yubico.webauthn.data.PublicKeyCredentialCreationOptions, val expiresAt: Instant)
     private data class Authentication(val request: com.yubico.webauthn.AssertionRequest, val expiresAt: Instant)
-    private data class AccountHandle(val email: String, val handle: ByteArray)
+    private data class AccountHandle(val accountId: String, val handle: ByteArray)
 
     private val validRpId = rpId.matches(RP_ID_PATTERN)
     private val configuredRpId = rpId.takeIf { validRpId } ?: DEFAULT_RP_ID
@@ -74,10 +74,10 @@ class InMemoryPasskeyService(
         val account = emailIdentity.verifiedAccount(accessToken)
             ?: throw IdentityOperationRequestException("A verified signed-in account is required", HttpStatusCode.Forbidden.value)
         val userHandle = ByteArray(account.userHandle)
-        credentials.rememberAccount(account.email, userHandle)
+        credentials.rememberAccount(account.accountId, userHandle)
         val options = relyingParty.startRegistration(
             StartRegistrationOptions.builder()
-                .user(UserIdentity.builder().name(account.email).displayName(account.email).id(userHandle).build())
+                .user(UserIdentity.builder().name(account.accountId).displayName(account.email).id(userHandle).build())
                 .authenticatorSelection(
                     AuthenticatorSelectionCriteria.builder()
                         .residentKey(ResidentKeyRequirement.REQUIRED)
@@ -87,7 +87,7 @@ class InMemoryPasskeyService(
                 .build(),
         )
         val id = randomId()
-        registrations[id] = Registration(account.email, options, Instant.now(clock).plusSeconds(ceremonyTtlSeconds))
+        registrations[id] = Registration(account.accountId, options, Instant.now(clock).plusSeconds(ceremonyTtlSeconds))
         return PasskeyOptionsResult(message = "Passkey creation options generated", ceremonyId = id, optionsJson = options.toCredentialsCreateJson())
     }
 
@@ -98,7 +98,7 @@ class InMemoryPasskeyService(
             ?: throw IdentityOperationRequestException("A verified signed-in account is required", HttpStatusCode.Forbidden.value)
         val id = request.ceremonyId ?: invalidCeremony()
         val pending = registrations.remove(id) ?: invalidCeremony()
-        if (pending.email != account.email || !pending.expiresAt.isAfter(Instant.now(clock))) invalidCeremony()
+        if (pending.accountId != account.accountId || !pending.expiresAt.isAfter(Instant.now(clock))) invalidCeremony()
         val credentialJson = request.credentialJson ?: invalidCeremony()
         try {
             val response = PublicKeyCredential.parseRegistrationResponseJson(credentialJson)
@@ -113,9 +113,9 @@ class InMemoryPasskeyService(
                     .publicKeyCose(result.publicKeyCose)
                     .signatureCount(result.signatureCount)
                     .build(),
-                account.email,
+                account.accountId,
             )
-            return PasskeyOperationResult(message = "Passkey registered and verified", userId = account.email)
+            return PasskeyOperationResult(message = "Passkey registered and verified", userId = account.accountId)
         } catch (_: Exception) {
             throw IdentityOperationRequestException("Passkey registration could not be verified", HttpStatusCode.BadRequest.value)
         }
@@ -175,10 +175,10 @@ class InMemoryPasskeyService(
     private class InMemoryCredentialRepository : CredentialRepository {
         private val accounts = ConcurrentHashMap<String, AccountHandle>()
         private val byCredentialId = ConcurrentHashMap<ByteArray, Pair<RegisteredCredential, String>>()
-        fun rememberAccount(email: String, handle: ByteArray) { accounts[email] = AccountHandle(email, handle) }
-        fun add(credential: RegisteredCredential, email: String) {
-            byCredentialId[credential.credentialId] = credential to email
-            accounts[email]?.let { accounts[email] = it.copy(handle = credential.userHandle) }
+        fun rememberAccount(accountId: String, handle: ByteArray) { accounts[accountId] = AccountHandle(accountId, handle) }
+        fun add(credential: RegisteredCredential, accountId: String) {
+            byCredentialId[credential.credentialId] = credential to accountId
+            accounts[accountId]?.let { accounts[accountId] = it.copy(handle = credential.userHandle) }
         }
         fun updateSignatureCount(id: ByteArray, count: Long) {
             byCredentialId.computeIfPresent(id) { _, value -> value.first.toBuilder().signatureCount(count).build() to value.second }
@@ -189,7 +189,7 @@ class InMemoryPasskeyService(
         override fun getUserHandleForUsername(username: String): java.util.Optional<ByteArray> =
             java.util.Optional.ofNullable(accounts[username]?.handle)
         override fun getUsernameForUserHandle(userHandle: ByteArray): java.util.Optional<String> =
-            java.util.Optional.ofNullable(accounts.values.firstOrNull { it.handle == userHandle }?.email)
+            java.util.Optional.ofNullable(accounts.values.firstOrNull { it.handle == userHandle }?.accountId)
         override fun lookup(credentialId: ByteArray, userHandle: ByteArray): java.util.Optional<RegisteredCredential> =
             java.util.Optional.ofNullable(byCredentialId[credentialId]?.first?.takeIf { it.userHandle == userHandle })
         override fun lookupAll(credentialId: ByteArray): Set<RegisteredCredential> =

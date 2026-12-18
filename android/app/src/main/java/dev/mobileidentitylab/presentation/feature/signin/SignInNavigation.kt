@@ -9,6 +9,7 @@ import dev.mobileidentitylab.domain.session.SessionSnapshot
 import dev.mobileidentitylab.presentation.feature.identity.canOpenProfile
 import dev.mobileidentitylab.presentation.feature.identity.needsEmailVerification
 import dev.mobileidentitylab.presentation.feature.identity.needsVerification
+import dev.mobileidentitylab.presentation.feature.profile.ProfileRoute
 import dev.mobileidentitylab.presentation.navigation.AppDestination
 import dev.mobileidentitylab.presentation.navigation.AppNavigator
 import kotlinx.serialization.SerialName
@@ -17,10 +18,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("dev.mobileidentitylab.presentation.identity.IdentityDestination.AuthGraph")
 internal data object AuthGraph : AppDestination
-
-@Serializable
-@SerialName("dev.mobileidentitylab.presentation.identity.IdentityDestination.SignedIn")
-internal data object SignedInRoute : AppDestination
 
 @Serializable
 @SerialName("dev.mobileidentitylab.presentation.identity.IdentityDestination.SignInMethods")
@@ -34,8 +31,6 @@ internal fun NavGraphBuilder.signInNavigation(
     navigator: AppNavigator,
     onLeaveEmailVerification: (NavBackStackEntry) -> Unit,
     onExitToSession: (NavBackStackEntry) -> Unit,
-    onOpenProfile: (NavBackStackEntry) -> Unit,
-    onStartDemo: (NavBackStackEntry, SessionSnapshot) -> Unit,
 ) {
     navigation<AuthGraph>(startDestination = SignInMethodsRoute) {
         composable<SignInMethodsRoute> { entry ->
@@ -52,23 +47,14 @@ internal fun NavGraphBuilder.signInNavigation(
             )
         }
     }
-
-    composable<SignedInRoute> { entry ->
-        SignedInScreen(
-            chrome = navigator.chrome(entry),
-            onLeave = { onExitToSession(entry) },
-            onOpenProfile = { onOpenProfile(entry) },
-            onStartDemo = { onStartDemo(entry, it) },
-        )
-    }
 }
 
 internal fun AppNavigator.completeSignIn(source: NavBackStackEntry) =
-    replaceFrom(source, SignedInRoute, AuthGraph, inclusive = true)
+    finishFlowAtHome(source, AuthGraph)
 
 internal val SessionSnapshot.startDemoDestination: AppDestination
-    get() = if (needsEmailVerification || needsVerification || canOpenProfile) {
-        SignInRoute()
-    } else {
-        SignInMethodsRoute
+    get() = when {
+        canOpenProfile -> ProfileRoute
+        needsEmailVerification || needsVerification -> SignInRoute()
+        else -> SignInMethodsRoute
     }

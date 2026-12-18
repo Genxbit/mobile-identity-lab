@@ -6,6 +6,7 @@ import java.security.SecureRandom
 import java.time.Instant
 import java.time.Clock
 import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import io.ktor.http.HttpStatusCode
 import com.bastiaanjansen.otp.TOTPGenerator
@@ -24,6 +25,8 @@ data class SessionResult(
     val message: String,
     val authenticated: Boolean = false,
     val userId: String? = null,
+    val accountId: String? = null,
+    val email: String? = null,
     val sessionStatus: String = "anonymous",
     val accessToken: String? = null,
     val refreshToken: String? = null,
@@ -33,7 +36,15 @@ data class SessionResult(
     val challengeId: String? = null,
     val mfaEnabled: Boolean = false,
 )
-data class OperationResult(val simulated: Boolean = false, val message: String, val sessionStatus: String? = null, val demoCode: String? = null, val mfaEnabled: Boolean? = null)
+data class OperationResult(
+    val simulated: Boolean = false,
+    val message: String,
+    val sessionStatus: String? = null,
+    val demoCode: String? = null,
+    val mfaEnabled: Boolean? = null,
+    val accountId: String? = null,
+    val email: String? = null,
+)
 data class ProfileResult(val simulated: Boolean = false, val message: String, val profile: Map<String, String>)
 
 interface EmailIdentityService {
@@ -49,7 +60,7 @@ interface EmailIdentityService {
     fun profile(accessToken: String?): ProfileResult
     fun reset(): OperationResult
     fun verifiedAccount(accessToken: String?): VerifiedAccount?
-    fun createSessionForVerifiedAccount(email: String): SessionResult
+    fun createSessionForVerifiedAccount(accountId: String): SessionResult
     fun createFederatedSession(provider: String, subject: String, email: String?, emailVerified: Boolean): SessionResult
     fun enrollMfa(accessToken: String?): MfaSetupResult
     fun confirmMfaEnrollment(accessToken: String?, request: MfaEnrollmentConfirmationRequest): OperationResult
@@ -58,7 +69,7 @@ interface EmailIdentityService {
     fun completeRecovery(request: RecoveryRequest): OperationResult
 }
 
-data class VerifiedAccount(val email: String, val userHandle: ByteArray)
+data class VerifiedAccount(val accountId: String, val email: String, val userHandle: ByteArray)
 
 /** Local learning implementation: passwords are Argon2id-hashed, while accounts and sessions live only in memory. */
 class InMemoryEmailIdentityService(
@@ -85,26 +96,29 @@ class InMemoryEmailIdentityService(
         val mfaChallengesStarted: Int = 0,
     )
     private data class Session(
-        val email: String,
+        val accountId: String,
         var accessHash: String,
         var refreshHash: String,
         var accessExpiresAt: Instant,
         val refreshExpiresAt: Instant,
-        var emailChangePending: Boolean = false,
+        var change: EmailChange? = null,
     )
-    private data class PendingChallenge(val email: String, val expiresAt: Instant, var attempts: Int = 0)
+    private data class EmailChange(val target: String, val code: String, val expiresAt: Instant, var attempts: Int = 0)
+    private data class PendingChallenge(val accountId: String, val expiresAt: Instant, var attempts: Int = 0)
     private data class RecoveryChallenge(val code: String, val expiresAt: Instant, val localPasswordAccount: Boolean, var attempts: Int = 0)
 
     private val random = SecureRandom()
     private val argon2 = Argon2Factory.create(Argon2Factory.Argon2Types.ARGON2id)
     private val dummyPasswordHash = hashPassword("dummy password for unknown accounts")
     private val accounts = ConcurrentHashMap<String, Account>()
+    private val accountByEmail = mutableMapOf<String, String>()
     private val sessions = ConcurrentHashMap<String, Session>()
     private val federatedAccounts = ConcurrentHashMap<String, String>()
     private val mfaChallenges = ConcurrentHashMap<String, PendingChallenge>()
     private val recoveryChallenges = ConcurrentHashMap<String, RecoveryChallenge>()
     private val recoveryRequestWindows = ConcurrentHashMap<String, Pair<Instant, Int>>()
 
+    @Synchronized
     override fun register(request: CredentialRequest): SessionResult {
         val email = normalizeEmail(request.email)
         val rawPassword = request.password ?: throw IdentityOperationRequestException("Password is required")
@@ -122,38 +136,45 @@ class InMemoryEmailIdentityService(
             displayId = email,
             displayName = "Lab Test User",
         )
-        if (accounts.putIfAbsent(email, account) != null) {
+        if (accountByEmail.containsKey(email)) {
             throw IdentityOperationRequestException("An account already exists for this email", HttpStatusCode.Conflict.value)
         }
-        return createSession(email, account, "Registration created; verify the email to enable the profile")
+        val accountId = UUID.randomUUID().toString()
+        accounts[accountId] = account
+        accountByEmail[email] = accountId
+        return createSession(accountId, account, "Registration created; verify the email to enable the profile")
             .copy(demoCode = code.takeIf { exposeVerificationCode })
     }
 
+    @Synchronized
     override fun login(request: CredentialRequest): SessionResult {
         val email = normalizeEmail(request.email)
-        val account = accounts[email]
+        val accountId = accountByEmail[email]
+        val account = accountId?.let(accounts::get)
         val password = request.password?.toCharArray()
             ?: throw IdentityOperationRequestException("Email or password is incorrect", HttpStatusCode.Unauthorized.value)
         val validPassword = try {
-            argon2.verify(account?.passwordHash ?: dummyPasswordHash, password)
+            argon2.verify(account?.passwordHash?.takeIf { it.isNotEmpty() } ?: dummyPasswordHash, password)
         } finally {
             argon2.wipeArray(password)
         }
-        if (!validPassword || account == null || !account.verified) {
+        if (!validPassword || account == null || account.federated || !account.verified) {
             throw IdentityOperationRequestException("Email or password is incorrect", HttpStatusCode.Unauthorized.value)
         }
-        val verifiedAccount = account
-        return createSession(email, verifiedAccount, "Signed in")
+        return createSession(accountId, account, "Signed in")
     }
 
+    @Synchronized
     override fun session(accessToken: String?): SessionResult {
         val session = findSession(accessToken) ?: return SessionResult(message = "No active session")
-        val account = accounts[session.email]
+        val account = accounts[session.accountId]
         val authenticated = account.isAuthenticated()
         return SessionResult(
             message = if (authenticated) "Session is active" else "Email verification is required",
             authenticated = authenticated,
-            userId = account?.displayId ?: session.email,
+            userId = account?.displayId,
+            accountId = session.accountId,
+            email = account?.profileEmail,
             sessionStatus = if (authenticated) "authenticated" else "email_verification_required",
             expiresInSeconds = secondsLeft(session),
             mfaEnabled = account?.totpSecret != null,
@@ -176,13 +197,15 @@ class InMemoryEmailIdentityService(
         sessions[session.accessHash] = session
         return SessionResult(
             message = if (request.rotateRefreshToken) "Access token refreshed and refresh token rotated" else "Access token refreshed",
-            authenticated = accounts[session.email].isAuthenticated(),
-            userId = accounts[session.email]?.displayId ?: session.email,
-            sessionStatus = if (accounts[session.email].isAuthenticated()) "authenticated" else "email_verification_required",
+            authenticated = accounts[session.accountId].isAuthenticated(),
+            userId = accounts[session.accountId]?.displayId,
+            accountId = session.accountId,
+            email = accounts[session.accountId]?.profileEmail,
+            sessionStatus = if (accounts[session.accountId].isAuthenticated()) "authenticated" else "email_verification_required",
             accessToken = accessToken,
             refreshToken = refreshToken ?: refreshCredential,
             expiresInSeconds = secondsLeft(session),
-            mfaEnabled = accounts[session.email]?.totpSecret != null,
+            mfaEnabled = accounts[session.accountId]?.totpSecret != null,
         )
     }
 
@@ -202,7 +225,7 @@ class InMemoryEmailIdentityService(
     @Synchronized
     override fun verifyEmail(accessToken: String?, request: EmailVerificationRequest): OperationResult {
         val session = findSession(accessToken) ?: throw IdentityOperationRequestException("Register before verifying email", HttpStatusCode.Unauthorized.value)
-        val account = accounts[session.email] ?: throw IdentityOperationRequestException("Account not found")
+        val account = accounts[session.accountId] ?: throw IdentityOperationRequestException("Account not found")
         if (account.verified) return OperationResult(message = "Email is already verified")
         val expiresAt = account.verificationExpiresAt
         if (expiresAt == null || !expiresAt.isAfter(clock.instant())) {
@@ -216,21 +239,21 @@ class InMemoryEmailIdentityService(
         }
         if (account.verificationCode == null || !MessageDigest.isEqual(account.verificationCode.toByteArray(), request.code.toByteArray())) {
             val attempts = account.verificationAttempts + 1
-            accounts[session.email] = account.copy(
+            accounts[session.accountId] = account.copy(
                 verificationCode = if (attempts >= MAX_CODE_ATTEMPTS) null else account.verificationCode,
                 verificationExpiresAt = if (attempts >= MAX_CODE_ATTEMPTS) null else account.verificationExpiresAt,
                 verificationAttempts = attempts,
             )
             throw IdentityOperationRequestException("Verification code is invalid")
         }
-        accounts[session.email] = account.copy(verified = true, verificationCode = null, verificationExpiresAt = null, verificationAttempts = 0)
+        accounts[session.accountId] = account.copy(verified = true, verificationCode = null, verificationExpiresAt = null, verificationAttempts = 0)
         return OperationResult(message = "Email verified")
     }
 
     private fun emailChangeSession(accessToken: String?): Session {
         val session = findSession(accessToken)
             ?: throw IdentityOperationRequestException("Sign in before changing email", HttpStatusCode.Unauthorized.value)
-        if (!accounts[session.email].isAuthenticated()) {
+        if (!accounts[session.accountId].isAuthenticated()) {
             throw IdentityOperationRequestException("Verify your email first", HttpStatusCode.Forbidden.value)
         }
         return session
@@ -239,23 +262,48 @@ class InMemoryEmailIdentityService(
     @Synchronized
     override fun requestEmailChange(accessToken: String?, request: EmailChangeRequest): OperationResult {
         val session = emailChangeSession(accessToken)
-        normalizeEmail(request.newEmail)
-        session.emailChangePending = true
-        return OperationResult(simulated = true, message = "Simulated email change requested", demoCode = "123456")
+        if (!exposeVerificationCode) throw IdentityOperationRequestException("Email delivery is unavailable", 503)
+        val target = normalizeEmail(request.newEmail)
+        requireAvailableEmail(target)
+        val code = random.nextInt(1_000_000).toString().padStart(6, '0')
+        session.change = EmailChange(target, code, clock.instant().plusSeconds(VERIFICATION_TTL_SECONDS))
+        return OperationResult(message = "Use the local development code", demoCode = code)
+    }
+
+    private fun requireAvailableEmail(email: String) {
+        if (email in accountByEmail) throw IdentityOperationRequestException("Email already in use", 409)
     }
 
     @Synchronized
     override fun confirmEmailChange(accessToken: String?, request: EmailVerificationRequest): OperationResult {
         val session = emailChangeSession(accessToken)
-        if (!session.emailChangePending) throw IdentityOperationRequestException("Request an email change first")
-        if (request.code != "123456") throw IdentityOperationRequestException("Invalid demo email verification code")
-        session.emailChangePending = false
-        return OperationResult(simulated = true, message = "Simulated email change confirmed")
+        val change = session.change ?: throw IdentityOperationRequestException("Request an email change first")
+        if (!change.expiresAt.isAfter(clock.instant())) {
+            session.change = null
+            throw IdentityOperationRequestException("Code expired. Request a new email change.")
+        }
+        if (!MessageDigest.isEqual(change.code.toByteArray(), request.code.orEmpty().toByteArray())) {
+            if (++change.attempts >= MAX_CODE_ATTEMPTS) session.change = null
+            throw IdentityOperationRequestException("Invalid email change code")
+        }
+        requireAvailableEmail(change.target)
+        val id = session.accountId
+        val account = accounts.getValue(id)
+        account.profileEmail?.let {
+            accountByEmail.remove(it)
+            recoveryChallenges.remove(it)
+        }
+        recoveryChallenges.remove(change.target)
+        accountByEmail[change.target] = id
+        accounts[id] = account.copy(profileEmail = change.target, displayId = change.target, verified = true)
+        sessions.values.filter { it.accountId == id }.forEach { it.change = null }
+        return OperationResult(message = "Email changed", accountId = id, email = change.target)
     }
 
+    @Synchronized
     override fun profile(accessToken: String?): ProfileResult {
         val session = findSession(accessToken) ?: throw IdentityOperationRequestException("Sign in to access the protected profile", HttpStatusCode.Unauthorized.value)
-        val account = accounts[session.email]
+        val account = accounts[session.accountId]
         if (account?.isAuthenticated() != true) throw IdentityOperationRequestException("Verify your email to access the profile", HttpStatusCode.Forbidden.value)
         val profile = buildMap {
             account.profileEmail?.let { put("email", it) }
@@ -264,17 +312,18 @@ class InMemoryEmailIdentityService(
         return ProfileResult(message = "Protected profile returned", profile = profile)
     }
 
+    @Synchronized
     override fun verifiedAccount(accessToken: String?): VerifiedAccount? {
         val session = findSession(accessToken) ?: return null
-        val account = accounts[session.email]?.takeIf { it.verified } ?: return null
-        return VerifiedAccount(session.email, account.userHandle.copyOf())
+        val account = accounts[session.accountId]?.takeIf { it.verified } ?: return null
+        return VerifiedAccount(session.accountId, checkNotNull(account.profileEmail), account.userHandle.copyOf())
     }
 
-    override fun createSessionForVerifiedAccount(email: String): SessionResult {
-        val normalized = normalizeEmail(email)
-        val account = accounts[normalized]?.takeIf { it.verified }
+    @Synchronized
+    override fun createSessionForVerifiedAccount(accountId: String): SessionResult {
+        val account = accounts[accountId]?.takeIf { it.verified }
             ?: throw IdentityOperationRequestException("Account is unavailable", HttpStatusCode.Unauthorized.value)
-        return createSession(normalized, account, "Signed in with passkey")
+        return createSession(accountId, account, "Signed in with passkey")
     }
 
     @Synchronized
@@ -285,17 +334,16 @@ class InMemoryEmailIdentityService(
             throw IdentityOperationRequestException("Provider identity could not be verified", HttpStatusCode.Unauthorized.value)
         }
         val identityKey = "$provider:$subject"
-        val normalized = federatedAccounts[identityKey]
-        if (normalized != null) {
-            val account = accounts[normalized]
+        val linkedId = federatedAccounts[identityKey]
+        if (linkedId != null) {
+            val account = accounts[linkedId]
                 ?: throw IdentityOperationRequestException("Provider account is unavailable", HttpStatusCode.Unauthorized.value)
-            return createSession(normalized, account, "Signed in with $provider")
+            return createSession(linkedId, account, "Signed in with $provider")
         }
 
         // The Facebook adapter authenticates only the provider subject; no email is requested.
         val profileEmail = if (provider == "facebook") null else normalizeEmail(email)
-        val newEmail = profileEmail ?: internalFederatedKey(identityKey)
-        if (profileEmail != null && accounts.containsKey(newEmail)) {
+        if (profileEmail != null && accountByEmail.containsKey(profileEmail)) {
             throw IdentityOperationRequestException("An account already uses this email; automatic account linking is disabled", HttpStatusCode.Conflict.value)
         }
         val account = Account(
@@ -309,58 +357,58 @@ class InMemoryEmailIdentityService(
             displayId = profileEmail ?: "Facebook account",
             displayName = "${provider.replaceFirstChar { it.uppercase() }} account",
         )
-        if (accounts.putIfAbsent(newEmail, account) != null) {
-            throw IdentityOperationRequestException("An account already uses this email", HttpStatusCode.Conflict.value)
-        }
-        federatedAccounts[identityKey] = newEmail
-        return createSession(newEmail, account, "Signed in with $provider")
+        val accountId = UUID.randomUUID().toString()
+        accounts[accountId] = account
+        if (profileEmail != null) accountByEmail[profileEmail] = accountId
+        federatedAccounts[identityKey] = accountId
+        return createSession(accountId, account, "Signed in with $provider")
     }
 
     @Synchronized
     override fun enrollMfa(accessToken: String?): MfaSetupResult {
         val session = findSession(accessToken) ?: throw IdentityOperationRequestException("Sign in before enrolling MFA", HttpStatusCode.Unauthorized.value)
-        val account = accounts[session.email]?.takeIf { it.isAuthenticated() }
+        val account = accounts[session.accountId]?.takeIf { it.isAuthenticated() }
             ?: throw IdentityOperationRequestException("Verify your email before enrolling MFA", HttpStatusCode.Forbidden.value)
         val secret = String(SecretGenerator.generate(), Charsets.US_ASCII)
-        accounts[session.email] = account.copy(
+        accounts[session.accountId] = account.copy(
             pendingTotpSecret = secret,
             pendingTotpExpiresAt = clock.instant().plusSeconds(MFA_CHALLENGE_TTL_SECONDS),
             pendingTotpAttempts = 0,
         )
         val uri = TOTPGenerator.Builder(secret.toByteArray(Charsets.US_ASCII)).build()
-            .getURI("Mobile Identity Lab", session.email).toString()
+            .getURI("Mobile Identity Lab", account.displayId ?: session.accountId).toString()
         return MfaSetupResult(message = "Scan the setup URI, then confirm with your authenticator code", secret = secret, provisioningUri = uri)
     }
 
     @Synchronized
     override fun confirmMfaEnrollment(accessToken: String?, request: MfaEnrollmentConfirmationRequest): OperationResult {
         val session = findSession(accessToken) ?: throw IdentityOperationRequestException("Sign in before enrolling MFA", HttpStatusCode.Unauthorized.value)
-        val account = accounts[session.email] ?: throw IdentityOperationRequestException("Account not found")
+        val account = accounts[session.accountId] ?: throw IdentityOperationRequestException("Account not found")
         val secret = account.pendingTotpSecret
             ?: throw IdentityOperationRequestException("MFA enrollment expired or attempts exceeded; start again")
         if (account.pendingTotpExpiresAt?.isAfter(clock.instant()) != true || account.pendingTotpAttempts >= MAX_CODE_ATTEMPTS) {
-            accounts[session.email] = account.copy(pendingTotpSecret = null, pendingTotpExpiresAt = null)
+            accounts[session.accountId] = account.copy(pendingTotpSecret = null, pendingTotpExpiresAt = null)
             throw IdentityOperationRequestException("MFA enrollment expired or attempts exceeded; start again")
         }
         val step = matchingTotpStep(secret, request.code)
         if (step == null) {
             val attempts = account.pendingTotpAttempts + 1
-            accounts[session.email] = account.copy(
+            accounts[session.accountId] = account.copy(
                 pendingTotpSecret = if (attempts >= MAX_CODE_ATTEMPTS) null else secret,
                 pendingTotpExpiresAt = if (attempts >= MAX_CODE_ATTEMPTS) null else account.pendingTotpExpiresAt,
                 pendingTotpAttempts = attempts,
             )
             throw IdentityOperationRequestException("Authenticator code is invalid")
         }
-        accounts[session.email] = account.copy(
+        accounts[session.accountId] = account.copy(
             totpSecret = secret,
             pendingTotpSecret = null,
             pendingTotpExpiresAt = null,
             pendingTotpAttempts = 0,
             lastTotpStep = step,
         )
-        mfaChallenges.entries.removeIf { it.value.email == session.email }
-        sessions.entries.removeIf { it.value.email == session.email && it.key != session.accessHash }
+        mfaChallenges.entries.removeIf { it.value.accountId == session.accountId }
+        sessions.entries.removeIf { it.value.accountId == session.accountId && it.key != session.accessHash }
         return OperationResult(message = "Authenticator MFA enabled", mfaEnabled = true)
     }
 
@@ -374,7 +422,7 @@ class InMemoryEmailIdentityService(
             mfaChallenges.remove(challengeId)
             throw IdentityOperationRequestException("MFA challenge is invalid or expired", HttpStatusCode.Unauthorized.value)
         }
-        val account = accounts[challenge.email] ?: run { mfaChallenges.remove(challengeId); throw IdentityOperationRequestException("MFA challenge is invalid or expired", HttpStatusCode.Unauthorized.value) }
+        val account = accounts[challenge.accountId] ?: run { mfaChallenges.remove(challengeId); throw IdentityOperationRequestException("MFA challenge is invalid or expired", HttpStatusCode.Unauthorized.value) }
         val step = matchingTotpStep(account.totpSecret, request.code)
         if (step == null || step <= account.lastTotpStep) {
             challenge.attempts++
@@ -382,8 +430,8 @@ class InMemoryEmailIdentityService(
             throw IdentityOperationRequestException("Authenticator code is invalid", HttpStatusCode.Unauthorized.value)
         }
         mfaChallenges.remove(challengeId)
-        accounts[challenge.email] = account.copy(lastTotpStep = step)
-        return issueSession(challenge.email, account, "MFA verified; signed in")
+        accounts[challenge.accountId] = account.copy(lastTotpStep = step)
+        return issueSession(challenge.accountId, account, "MFA verified; signed in")
     }
 
     @Synchronized
@@ -398,7 +446,8 @@ class InMemoryEmailIdentityService(
         }
         recoveryRequestWindows[email] = if (previous == null || !previous.first.plusSeconds(RECOVERY_TTL_SECONDS).isAfter(now)) now to 1 else previous.first to (previous.second + 1)
         recoveryChallenges.remove(email)
-        val account = accounts[email]
+        val accountId = accountByEmail[email]
+        val account = accountId?.let(accounts::get)
         recoveryChallenges[email] = RecoveryChallenge(
             code = "%06d".format(random.nextInt(1_000_000)),
             expiresAt = clock.instant().plusSeconds(RECOVERY_TTL_SECONDS),
@@ -427,11 +476,12 @@ class InMemoryEmailIdentityService(
         }
         val password = request.newPassword ?: throw IdentityOperationRequestException("New password is required")
         validatePassword(password)
-        val account = accounts[email]
+        val accountId = accountByEmail[email]
+        val account = accountId?.let(accounts::get)
         if (challenge.localPasswordAccount && account != null && account.passwordHash.isNotEmpty()) {
-            accounts[email] = account.copy(passwordHash = hashPassword(password))
-            sessions.entries.removeIf { it.value.email == email }
-            mfaChallenges.entries.removeIf { it.value.email == email }
+            accounts[accountId] = account.copy(passwordHash = hashPassword(password))
+            sessions.entries.removeIf { it.value.accountId == accountId }
+            mfaChallenges.entries.removeIf { it.value.accountId == accountId }
         }
         recoveryChallenges.remove(email)
         return OperationResult(message = RECOVERY_COMPLETE_MESSAGE)
@@ -440,6 +490,7 @@ class InMemoryEmailIdentityService(
     @Synchronized
     override fun reset(): OperationResult {
         accounts.clear()
+        accountByEmail.clear()
         sessions.clear()
         federatedAccounts.clear()
         mfaChallenges.clear()
@@ -448,7 +499,7 @@ class InMemoryEmailIdentityService(
         return OperationResult(message = "In-memory email accounts and sessions reset")
     }
 
-    private fun createSession(email: String, account: Account, message: String): SessionResult {
+    private fun createSession(accountId: String, account: Account, message: String): SessionResult {
         if (account.totpSecret != null) {
             val now = clock.instant()
             mfaChallenges.entries.removeIf { !it.value.expiresAt.isAfter(now) }
@@ -456,28 +507,28 @@ class InMemoryEmailIdentityService(
             if (sameWindow && account.mfaChallengesStarted >= MAX_CODE_ATTEMPTS) {
                 throw IdentityOperationRequestException("Too many MFA challenges; try again later", HttpStatusCode.TooManyRequests.value)
             }
-            accounts[email] = account.copy(
+            accounts[accountId] = account.copy(
                 mfaWindowStartedAt = if (sameWindow) account.mfaWindowStartedAt else now,
                 mfaChallengesStarted = if (sameWindow) account.mfaChallengesStarted + 1 else 1,
             )
             val challengeId = newSecret()
-            mfaChallenges[challengeId] = PendingChallenge(email, now.plusSeconds(MFA_CHALLENGE_TTL_SECONDS))
-            return SessionResult(message = "Authenticator code required", userId = account.displayId ?: email,
+            mfaChallenges[challengeId] = PendingChallenge(accountId, now.plusSeconds(MFA_CHALLENGE_TTL_SECONDS))
+            return SessionResult(message = "Authenticator code required", userId = account.displayId, accountId = accountId, email = account.profileEmail,
                 sessionStatus = "mfa_pending", requiresMfa = true, challengeId = challengeId, mfaEnabled = true)
         }
-        return issueSession(email, account, message)
+        return issueSession(accountId, account, message)
     }
 
-    private fun issueSession(email: String, account: Account, message: String): SessionResult {
+    private fun issueSession(accountId: String, account: Account, message: String): SessionResult {
         val access = newSecret()
         val refresh = newSecret()
         val now = clock.instant()
-        val session = Session(email, hashToken(access), hashToken(refresh), now.plusSeconds(900), now.plusSeconds(604_800))
+        val session = Session(accountId, hashToken(access), hashToken(refresh), now.plusSeconds(900), now.plusSeconds(604_800))
         sessions[session.accessHash] = session
         return SessionResult(
             message = message,
             authenticated = account.isAuthenticated(),
-            userId = account.displayId ?: email,
+            userId = account.displayId, accountId = accountId, email = account.profileEmail,
             sessionStatus = if (account.isAuthenticated()) "authenticated" else "email_verification_required",
             accessToken = access,
             refreshToken = refresh,
@@ -521,12 +572,6 @@ class InMemoryEmailIdentityService(
     }
     private fun newSecret(): String = ByteArray(32).also(random::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
     private fun hashToken(token: String): String = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(token.toByteArray()))
-
-    private fun internalFederatedKey(identityKey: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(identityKey.toByteArray())
-        val opaqueId = Base64.getUrlEncoder().withoutPadding().encodeToString(digest).take(32).lowercase()
-        return "federated-$opaqueId@identity.invalid"
-    }
 
     private fun Account?.isAuthenticated() = this?.let { it.verified || it.federated } == true
     private fun normalizeEmail(value: String?): String {

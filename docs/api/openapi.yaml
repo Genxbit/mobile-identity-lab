@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: Mobile Identity Lab API
-  version: 0.4.0
+  version: 0.5.0
   description: >-
     Platform-neutral contract. Email registration, verification, login, sessions,
     refresh and profile are implemented for local learning with in-memory account
-    state. Email delivery and non-passkey provider flows are simulated. Passkeys
+    state. Email changes update the account. Code delivery is simulated. Passkeys
     use Credential Manager and Yubico WebAuthn verification but retain only
     in-memory account, credential and ceremony state. This is not a production
     identity service. Lab controls are available only when APP_ENV=development
@@ -228,9 +228,17 @@ paths:
       tags: [Account]
       operationId: verifyEmail
       security: [{bearerAuth: []}]
-      summary: Confirm a pending simulated change once in the requesting session with demo code 123456
-      description: Requires an authenticated account. The account email stays unchanged.
-      requestBody: {$ref: '#/components/requestBodies/EmailVerificationRequest'}
+      summary: Confirm the pending email change in the requesting session
+      description: Consumes a single-use code and updates the login address. Existing sessions and linked credentials retain the same account ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string, pattern: '^[0-9]{6}$'}
       responses:
         '200': {$ref: '#/components/responses/OperationResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
@@ -239,7 +247,8 @@ paths:
       tags: [Account]
       operationId: changeEmail
       security: [{bearerAuth: []}]
-      summary: Request a simulated email change
+      summary: Request an email change for the authenticated account
+      description: Requires development code delivery. The code expires after ten minutes or five incorrect attempts. Returns 409 for occupied addresses and 503 when delivery is unavailable.
       requestBody: {$ref: '#/components/requestBodies/EmailChangeRequest'}
       responses:
         '200': {$ref: '#/components/responses/CodeResponse'}
@@ -497,7 +506,9 @@ components:
         - type: object
           properties:
             authenticated: {type: boolean}
-            userId: {type: [string, 'null']}
+            accountId: {type: [string, 'null'], format: uuid, description: Stable account identifier across email changes.}
+            email: {type: [string, 'null'], format: email}
+            userId: {type: [string, 'null'], description: Legacy display value.}
             sessionStatus: {type: string, enum: [anonymous, email_verification_required, mfa_pending, authenticated, expired, revoked]}
             requiresMfa: {type: boolean}
             challengeId: {type: [string, 'null'], description: Short-lived MFA challenge identifier; present only while MFA is pending.}
@@ -511,7 +522,9 @@ components:
         - {$ref: '#/components/schemas/IdentityApiResult'}
         - type: object
           properties:
-            userId: {type: [string, 'null']}
+            accountId: {type: [string, 'null'], format: uuid, description: Stable account identifier across email changes.}
+            email: {type: [string, 'null'], format: email}
+            userId: {type: [string, 'null'], description: Legacy display value.}
             sessionStatus: {type: [string, 'null'], enum: [anonymous, mfa_pending, authenticated, expired, revoked]}
             demoCode: {type: [string, 'null'], description: Development-only email verification code where applicable.}
             mfaEnabled: {type: [boolean, 'null'], description: Present when the operation changes MFA enrollment state.}

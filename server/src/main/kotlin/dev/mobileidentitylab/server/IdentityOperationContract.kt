@@ -93,7 +93,7 @@ class StubIdentityOperationService : IdentityOperationService {
             }
             IdentityOperation.CAPABILITIES -> {
                 val implemented = setOf(
-                    "register", "login", "session", "refresh", "logout", "email_verify", "profile",
+                    "register", "login", "session", "refresh", "logout", "email_verify", "email_change", "profile",
                     "passkey_registration_options", "passkey_registration_verify",
                     "passkey_authentication_options", "passkey_authentication_verify",
                 )

@@ -1,20 +1,26 @@
 package dev.mobileidentitylab.presentation.feature.home
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.domain.session.SessionSnapshot
 import dev.mobileidentitylab.presentation.components.DemoButton
+import dev.mobileidentitylab.presentation.components.DemoHeading
 import dev.mobileidentitylab.presentation.components.DemoPageLayout
 import dev.mobileidentitylab.presentation.components.IdentityErrorDialog
-import dev.mobileidentitylab.presentation.components.JourneyBody
 import dev.mobileidentitylab.presentation.components.JourneyHero
 import dev.mobileidentitylab.presentation.components.SessionStatus
 import dev.mobileidentitylab.presentation.feature.identity.IdentityViewModel
@@ -51,21 +57,44 @@ private fun HomeContent(
     onStartDemo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val signedIn = session.canOpenProfile
     DemoPageLayout(modifier, journeySpacing = true) {
-        JourneyHero(
-            stringResource(R.string.sign_in_your_way),
-            signedIn = session.canOpenProfile,
-            modifier = Modifier.padding(top = 32.dp),
-        )
-        JourneyBody(stringResource(R.string.see_how_signing_in_unlocks_a_profile), Modifier.padding(top = 16.dp))
-        DemoButton(
-            label = stringResource(if (session.canOpenProfile) R.string.continue_demo else R.string.start_a_demo),
-            enabled = !busy,
-            onClick = onStartDemo,
-            modifier = Modifier.padding(top = 48.dp),
-        )
-        SessionStatus(session, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 28.dp))
+        DemoHeading(stringResource(R.string.identity_lab))
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            JourneyHero(
+                title = stringResource(if (signedIn) R.string.you_re_signed_in else R.string.sign_in_your_way),
+                signedIn = signedIn,
+                spacing = 20.dp,
+            )
+            if (signedIn) {
+                SessionStatus(session)
+            } else {
+                Text(
+                    stringResource(R.string.see_how_signing_in_unlocks_a_profile),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                )
+            }
+            DemoButton(
+                label = stringResource(if (signedIn) R.string.open_protected_profile else R.string.start_a_demo),
+                enabled = !busy,
+                onClick = onStartDemo,
+                leadingIcon = if (signedIn) null else R.drawable.ic_start_demo,
+            )
+            if (!signedIn) SessionStatus(session)
+        }
     }
+}
+
+@Preview(showBackground = true, widthDp = 390)
+@Composable
+private fun SignedInHomePreview() = IdentityLabTheme {
+    HomeContent(SessionSnapshot(authenticated = true, simulated = false), busy = false, onStartDemo = {})
 }
 
 @Preview(showBackground = true, widthDp = 360)

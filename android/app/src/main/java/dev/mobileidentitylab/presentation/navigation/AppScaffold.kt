@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -57,7 +59,7 @@ internal fun AppScaffold(
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    Text(
+                    if (tab != IdentityTab.Home) Text(
                         stringResource(R.string.identity_lab),
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -69,7 +71,14 @@ internal fun AppScaffold(
                 },
                 actions = {
                     if (showsSimulationLabel) SimulationLabel()
-                    if (tab != null) IconButton(onClick = chrome.onOpenTools, enabled = !busy) {
+                    if (tab != null) FilledIconButton(
+                        onClick = chrome.onOpenTools,
+                        enabled = !busy,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
                         Icon(painterResource(R.drawable.ic_demo_settings), stringResource(R.string.developer_tools))
                     }
                 },
@@ -96,9 +105,9 @@ private fun IdentityNavigationBar(
     onSelectTab: (IdentityTab) -> Unit,
 ) {
     val colors = NavigationBarItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onSurface,
-        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.primary,
+        indicatorColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         unselectedIconColor = MaterialTheme.colorScheme.onSurface,
         unselectedTextColor = MaterialTheme.colorScheme.onSurface,
     )

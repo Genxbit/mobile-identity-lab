@@ -23,7 +23,7 @@ More screens and artwork are in the [design reference](docs/design/phase-3-andro
 - Android: Kotlin, Jetpack Compose, Credential Manager, Google and Facebook SDKs, AppAuth, and token-storage experiments.
 - iOS: SwiftUI, AuthenticationServices passkeys, Google Sign-In, Meta Login, AppAuth OIDC, Keychain sessions and refresh experiments.
 - Server: Ktor email/password, WebAuthn passkeys, provider-token validation, OIDC token validation, sessions, MFA, and recovery.
-- Email delivery, email changes, and age assurance are simulated. Provider sign-in and live passkey setup need your own configuration.
+- Email changes update the local account. Email delivery and age assurance are simulated. Provider sign-in and live passkey setup need your own configuration.
 - Accounts and sessions are in memory and reset when the server restarts.
 
 See the [authorization guide](docs/AUTHORIZATION_GUIDE.md) for short request/response examples and sequence diagrams.
@@ -382,6 +382,6 @@ TEST_RUNNER_LOCAL_KTOR=1 xcodebuild -project ios/MobileIdentityLab.xcodeproj \
   -parallel-testing-enabled NO test
 ```
 
-The live test uses a disposable account and a separate Keychain entry. Email/recovery delivery and email change are simulated; no email is sent. Age scenarios are user-selected and do not verify age. TOTP codes are verified by the local server.
+The live test uses a disposable account and a separate Keychain entry. The journey changes the login email and checks the new address. Code delivery is simulated. Age scenarios are user-selected and do not verify age. TOTP codes are verified by the local server.
 
 Use only disposable test data. Never enable lab reset controls on an untrusted network or deployed server. See [AGENTS.md](AGENTS.md) for project rules.

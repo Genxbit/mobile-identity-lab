@@ -149,6 +149,29 @@ struct IdentityClientTests {
         return IdentityViewModel(client: api, store: store)
     }
 
+    @Test func emailChangeUpdatesOnlyTheCurrentAccountAndKeepsCredentials() async {
+        let model = model { request in
+            switch request.url?.path {
+            case "/api/v1/auth/login":
+                return (200, #"{"simulated":false,"authenticated":true,"sessionStatus":"authenticated","accountId":"owner","accessToken":"a","refreshToken":"b"}"#)
+            case "/api/v1/email/change":
+                return (200, #"{"simulated":false,"message":"Requested","demoCode":"123456"}"#)
+            case "/api/v1/email/verify":
+                return (200, #"{"simulated":false,"message":"Changed","accountId":"owner","email":"new@example.test"}"#)
+            default: return (404, "")
+            }
+        }
+        await model.signIn(email: "first@example.test", password: "example", register: false)
+        let previous = store.read()
+        guard let code = await model.changeEmail("new@example.test") else {
+            Issue.record("Missing development code")
+            return
+        }
+        #expect(await model.verifyEmailChange(code))
+        #expect(model.accountEmail == "new@example.test")
+        #expect(model.state == .signedIn && store.read() == previous)
+    }
+
     @Test func mfaCanRestartAfterExpiredChallenge() async {
         let attempts = RequestCounter()
         let model = model { request in
@@ -251,7 +274,7 @@ struct IdentityClientTests {
         let store = KeychainStore(backend: api.backend, service: UUID().uuidString)
         defer { try? store.write(nil) }
         try await api.checkHealth()
-        let email = UUID().uuidString + "@example.test"
+        var email = UUID().uuidString + "@example.test"
         let password = UUID().uuidString
         let model = IdentityViewModel(client: api, store: store)
         await model.signIn(email: email, password: password, register: true)
@@ -265,6 +288,11 @@ struct IdentityClientTests {
         }
         await resumed.verify(code)
         try #require(resumed.state == .signedIn)
+        let original = email
+        email = UUID().uuidString + "@example.test"
+        let changeCode = try #require(await resumed.changeEmail(email))
+        try #require(await resumed.verifyEmailChange(changeCode))
+        #expect(resumed.accountEmail == email.lowercased())
         let previous = try store.read()
         await resumed.refresh()
         let rotated = try store.read()
@@ -276,9 +304,13 @@ struct IdentityClientTests {
         await resumed.restore()
         try #require(resumed.state == .signedIn)
         await resumed.openProfile()
-        #expect(resumed.profile != nil)
+        #expect(resumed.profile?.email == email.lowercased())
+        #expect(resumed.accountEmail == email.lowercased())
         await resumed.logout()
         #expect(try store.read() == nil)
+        await resumed.signIn(email: original, password: password, register: false)
+        #expect(resumed.state == .signedOut)
+        resumed.errorMessage = nil
         await resumed.signIn(email: email, password: password, register: false)
         try #require(resumed.state == .signedIn)
         await resumed.logout()

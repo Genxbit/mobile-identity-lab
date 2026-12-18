@@ -102,9 +102,9 @@ class RepositoriesTest {
         assertEquals("""{"email":"learner@example.test"}""", request.body.readUtf8())
     }
 
-    @Test fun `email changes use the simulated account routes for request and confirmation`() = runBlocking {
-        server.enqueue(MockResponse().setBody("""{"simulated":true,"demoCode":"123456"}"""))
-        server.enqueue(MockResponse().setBody("""{"simulated":true,"message":"Confirmed"}"""))
+    @Test fun `email changes use the account routes for request and confirmation`() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"simulated":false,"demoCode":"123456"}"""))
+        server.enqueue(MockResponse().setBody("""{"simulated":false,"message":"Confirmed","email":"new@example.test","accountId":"owner"}"""))
 
         val code = checkNotNull(accountRepository.requestEmailChange("new@example.test"))
         val change = server.takeRequest()

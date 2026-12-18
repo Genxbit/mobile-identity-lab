@@ -14,7 +14,7 @@ internal class CompleteAccountRecoveryUseCase @Inject constructor(
     suspend operator fun invoke(email: String, code: String, password: String): String {
         val result = accounts.completeAccountRecovery(email, code.trim(), password)
         val activeSession = sessions.state.value
-        if (!activeSession.authenticated || !email.equals(activeSession.userId?.trim(), ignoreCase = true)) return result
+        if (!activeSession.authenticated || !email.equals((activeSession.email ?: activeSession.userId)?.trim(), ignoreCase = true)) return result
 
         try {
             sessionRepository.withSessionAccess {

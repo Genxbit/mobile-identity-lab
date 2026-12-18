@@ -14,6 +14,67 @@ import java.time.ZoneId
 
 class InMemoryEmailIdentityServiceTest {
     @Test
+    fun `a confirmed change cancels pending changes on other sessions without invalidating them`() {
+        val service = service()
+        val first = registerAndVerify(service)
+        val second = service.login(CredentialRequest(EMAIL, PASSWORD))
+        val stale = service.requestEmailChange(first.accessToken, EmailChangeRequest("old-request@example.test"))
+        val current = service.requestEmailChange(second.accessToken, EmailChangeRequest("current@example.test"))
+        service.confirmEmailChange(second.accessToken, EmailVerificationRequest(current.demoCode))
+        assertFailsWith<IdentityOperationRequestException> {
+            service.confirmEmailChange(first.accessToken, EmailVerificationRequest(stale.demoCode))
+        }
+        val refreshed = service.refresh(RefreshRequest(first.refreshToken))
+        assertEquals(first.accountId, refreshed.accountId)
+        assertEquals("current@example.test", refreshed.email)
+    }
+
+    @Test
+    fun `changing email preserves provider links and rotating sessions and rejects duplicate addresses`() {
+        val service = service()
+        val local = registerAndVerify(service)
+        fun provider() = service.createFederatedSession("google", "subject", "provider@example.test", true)
+        val initial = provider()
+        assertFailsWith<IdentityOperationRequestException> {
+            service.requestEmailChange(initial.accessToken, EmailChangeRequest(EMAIL))
+        }
+        val change = service.requestEmailChange(initial.accessToken, EmailChangeRequest("New@example.test"))
+        val refreshed = service.refresh(RefreshRequest(initial.refreshToken))
+        service.confirmEmailChange(refreshed.accessToken, EmailVerificationRequest(change.demoCode))
+        val linked = provider()
+        assertEquals(initial.accountId, linked.accountId)
+        assertEquals("new@example.test", linked.email)
+        assertEquals(EMAIL, service.session(local.accessToken).email)
+        assertFailsWith<IdentityOperationRequestException> { service.login(CredentialRequest(linked.email, PASSWORD)) }
+    }
+
+    @Test
+    fun `email changes expire and recheck uniqueness and invalidate old recovery codes`() {
+        val clock = TestClock(Instant.parse("2026-01-01T00:00:00Z"))
+        val service = InMemoryEmailIdentityService(true, clock)
+        val token = registerAndVerify(service).accessToken
+        val target = "changed@example.test"
+        fun request() = service.requestEmailChange(token, EmailChangeRequest(target)).demoCode
+        fun confirm(code: String?) = service.confirmEmailChange(token, EmailVerificationRequest(code))
+        val expired = request()
+        clock.advanceSeconds(601)
+        assertFailsWith<IdentityOperationRequestException> { confirm(expired) }
+        val limited = request()
+        repeat(5) { assertFailsWith<IdentityOperationRequestException> { confirm("invalid") } }
+        assertFailsWith<IdentityOperationRequestException> { confirm(limited) }
+        val taken = request()
+        service.register(CredentialRequest(target, PASSWORD))
+        assertEquals(409, assertFailsWith<IdentityOperationRequestException> { confirm(taken) }.statusCode)
+        val recovery = service.startRecovery(RecoveryRequest(EMAIL))
+        confirm(service.requestEmailChange(token, EmailChangeRequest("fresh@example.test")).demoCode)
+        registerAndVerify(service)
+        service.completeRecovery(RecoveryRequest(EMAIL, recovery.demoCode, "replacement password"))
+        assertTrue(service.login(CredentialRequest(EMAIL, PASSWORD)).authenticated)
+        assertTrue(service.session(token).authenticated)
+        assertEquals("fresh@example.test", service.session(token).email)
+    }
+
+    @Test
     fun `registration enforces password length and normalizes email`() {
         val service = service()
         val tooShort = assertFailsWith<IdentityOperationRequestException> {
@@ -230,19 +291,24 @@ class InMemoryEmailIdentityServiceTest {
         assertEquals(null, firstLogin.accessToken)
         assertEquals(null, firstLogin.refreshToken)
 
+        val changedEmail = "mfa@example.test"
+        val change = service.requestEmailChange(session.accessToken, EmailChangeRequest(changedEmail))
+        service.confirmEmailChange(session.accessToken, EmailVerificationRequest(change.demoCode))
         clock.advanceSeconds(30)
         val code = generator.at(clock.instant())
         val completed = service.verifyMfa(MfaCodeRequest(code = code, challengeId = firstLogin.challengeId))
         assertTrue(completed.authenticated)
+        assertEquals(session.accountId, completed.accountId)
+        assertEquals(changedEmail, completed.email)
         assertNotNull(completed.accessToken)
 
-        val replayAttempt = service.login(CredentialRequest(EMAIL, PASSWORD))
+        val replayAttempt = service.login(CredentialRequest(changedEmail, PASSWORD))
         val replay = assertFailsWith<IdentityOperationRequestException> {
             service.verifyMfa(MfaCodeRequest(code = code, challengeId = replayAttempt.challengeId))
         }
         assertEquals(401, replay.statusCode)
 
-        val limitedAttempt = service.login(CredentialRequest(EMAIL, PASSWORD))
+        val limitedAttempt = service.login(CredentialRequest(changedEmail, PASSWORD))
         repeat(5) {
             assertFailsWith<IdentityOperationRequestException> {
                 service.verifyMfa(MfaCodeRequest(code = code, challengeId = limitedAttempt.challengeId))
@@ -253,7 +319,7 @@ class InMemoryEmailIdentityServiceTest {
         }
         assertEquals(401, lockedChallenge.statusCode)
 
-        val expiredAttempt = service.login(CredentialRequest(EMAIL, PASSWORD))
+        val expiredAttempt = service.login(CredentialRequest(changedEmail, PASSWORD))
         clock.advanceSeconds(181)
         val expired = assertFailsWith<IdentityOperationRequestException> {
             service.verifyMfa(MfaCodeRequest(code = generator.at(clock.instant()), challengeId = expiredAttempt.challengeId))

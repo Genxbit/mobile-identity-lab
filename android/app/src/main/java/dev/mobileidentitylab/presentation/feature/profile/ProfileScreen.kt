@@ -39,7 +39,7 @@ internal fun ProtectedProfileScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val shared by identity.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(state.session.userId, state.session.canOpenProfile, shared.backendUrl) {
+    LaunchedEffect(state.session.accountId, state.session.userId, state.session.canOpenProfile, shared.backendUrl) {
         viewModel.load(shared.refreshStrategy, shared.rotateRefreshToken)
     }
 

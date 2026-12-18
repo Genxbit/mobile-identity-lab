@@ -19,7 +19,7 @@
 | MFA enrollment/challenge/verification | Implemented local TOTP (RFC 6238) with server-enforced challenges, expiry, attempt limits and replay rejection; secret/session state is in memory only | Durable encrypted secret storage is deferred until persistence is in scope |
 | Account recovery | Implemented expiring recovery codes that permit one successful reset, generic responses, attempt/resend limits, Argon2id password update and session revocation; code delivery is simulated in development | Add real delivery only after choosing an email/identity service |
 | Email verification | Ten-minute, one-time in-memory state transition with a five-attempt limit; code is disclosed to the same app session and does not prove mailbox access | Real email delivery later |
-| Email change | Simulated; remains deferred because identity keys and passkey/provider mappings currently use email | Phase 8 follow-up after stable account IDs |
+| Email change | Implemented with stable account IDs, unique emails, and session-bound development codes | Real email delivery deferred |
 | Age assurance | Simulated user-selected scenario; API acknowledges it without an age decision or access change | Select a provider before real integration; document its consent, signal semantics, data requirements, and retention |
 | Lab reset/expire/revoke/capabilities | Email session reset/expire/revoke controls work in memory; disabled unless explicitly enabled | Remains development-only |
 
@@ -28,6 +28,6 @@
 | Phase | Current status | Scope and dependencies |
 | --- | --- | --- |
 | 10 — Email and profile | Implemented and tested on Simulator | SwiftUI, local HTTPS, verification, pending MFA handling, Keychain restore and refresh scoped to the backend |
-| 11 — Explore and Session | Implemented; simulator build and local Ktor journey tested | SwiftUI Home/Explore/Session, server TOTP enrollment and challenge, password recovery, simulated email change and age scenario, in-memory or Keychain tokens, manual/reactive/proactive refresh, rotation, capabilities and development controls |
+| 11 — Explore and Session | Implemented; simulator build and local Ktor journey tested | SwiftUI Home/Explore/Session, server TOTP enrollment and challenge, password recovery, email change and simulated age scenario, in-memory or Keychain tokens, manual/reactive/proactive refresh, rotation, capabilities and development controls |
 | 12 — Passkeys | Implemented; public association/device validation pending | AuthenticationServices, Associated Domains/AASA, and Ktor's separate exact iOS origin |
 | 13 — Federated sign-in | Implemented; provider setup and live validation pending | iOS Google, Facebook and external OIDC with PKCE; see README iOS provider configuration |

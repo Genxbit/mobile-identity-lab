@@ -22,7 +22,7 @@ import java.time.ZoneId
 
 class IdentityOperationContractTest {
     @Test
-    fun `simulated email change requires an authenticated session and supports retry without changing profile`() = testApplication {
+    fun `email change requires the requesting session and changes the login after confirmation`() = testApplication {
         application { module(emailIdentityService = InMemoryEmailIdentityService(exposeVerificationCode = true)) }
         suspend fun post(path: String, token: String?, body: String) = client.post("/api/v1/$path") {
             if (token != null) bearer(token)
@@ -42,14 +42,20 @@ class IdentityOperationContractTest {
         val confirm = """{"code":"$demo"}"""
         val other = jsonValue(post("auth/login", null, credentials).bodyAsText(), "accessToken")
         assertEquals(HttpStatusCode.BadRequest, post("email/verify", other, confirm).status)
-        assertEquals(HttpStatusCode.BadRequest, post("email/verify", token, """{"code":"000000"}""").status)
+        assertEquals(HttpStatusCode.BadRequest, post("email/verify", token, """{"code":"wrong"}""").status)
         val confirmed = post("email/verify", token, confirm)
         assertEquals(HttpStatusCode.OK, confirmed.status)
-        assertTrue(confirmed.bodyAsText().contains("\"simulated\":true"))
+        assertEquals(jsonValue(registration, "accountId"), jsonValue(confirmed.bodyAsText(), "accountId"))
         assertEquals(HttpStatusCode.BadRequest, post("email/verify", token, confirm).status)
         val profile = client.get("/api/v1/profile") { bearer(token) }
         assertEquals(HttpStatusCode.OK, profile.status)
-        assertFalse(profile.bodyAsText().contains("replacement@example.test"))
+        assertTrue(profile.bodyAsText().contains("replacement@example.test"))
+        assertTrue(client.get("/api/v1/profile") { bearer(other) }.bodyAsText().contains("replacement@example.test"))
+        post("session/logout", token, "{}")
+        assertEquals(HttpStatusCode.Unauthorized, post("auth/login", null, credentials).status)
+        val changed = post("auth/login", null, credentials.replace("learner@", "replacement@"))
+        assertEquals(HttpStatusCode.OK, changed.status)
+        assertEquals(jsonValue(registration, "accountId"), jsonValue(changed.bodyAsText(), "accountId"))
     }
 
     @Test

@@ -5,6 +5,8 @@ final class SessionUseCase {
     let repository: SessionRepository
     let store: any TokenStore
 
+    private(set) var accountId: String?
+    private(set) var email: String?
     private(set) var expiresAt: Date?
 
     init(repository: SessionRepository, store: any TokenStore) {
@@ -34,8 +36,16 @@ final class SessionUseCase {
                   let refresh = response.refreshToken, !refresh.isEmpty else { throw APIError.invalidResponse }
             try store.write(Tokens(access: access, refresh: refresh))
         }
+        accountId = response.accountId
+        email = response.email
         expiresAt = response.expiresInSeconds.map { Date().addingTimeInterval(TimeInterval($0)) }
         return state
+    }
+
+    func confirmEmailChange(_ result: OperationResponse) throws {
+        guard !result.simulated, let accountId, result.accountId == accountId,
+              let address = result.email, !address.isEmpty else { throw APIError.invalidResponse }
+        email = address
     }
 
     func restore(rotate: Bool) async throws -> SessionState {

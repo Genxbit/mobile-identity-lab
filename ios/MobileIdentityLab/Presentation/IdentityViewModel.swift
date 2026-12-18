@@ -3,7 +3,7 @@ import Observation
 
 @MainActor @Observable
 final class IdentityViewModel {
-    enum Action: Equatable { case restore, register, login, verify, code, profile, refresh, logout, recovery, mfa, lab, passkeyRegistration, passkeyAuthentication, googleSignIn, facebookSignIn, oidcSignIn }
+    enum Action: Equatable { case changeEmail, confirmEmail, restore, register, login, verify, code, profile, refresh, logout, recovery, mfa, lab, passkeyRegistration, passkeyAuthentication, googleSignIn, facebookSignIn, oidcSignIn }
     enum RefreshStrategy: String, CaseIterable { case manual = "Manual", reactive = "Reactive", proactive = "Proactive" }
 
     let auth: AuthenticationRepository
@@ -78,6 +78,7 @@ final class IdentityViewModel {
 
     private func restoreSession() async throws {
         state = try await session.restore(rotate: rotateRefreshToken)
+        accountEmail = session.email
         if state == .signedOut { reset() }
         scheduleProactiveRefresh()
     }
@@ -98,7 +99,7 @@ final class IdentityViewModel {
         state = try session.accept(response)
         sessionNotice = nil
         mfaChallengeId = nil
-        accountEmail = email
+        accountEmail = response.email ?? email
         demoCode = response.demoCode
         emailScreen = false
         methodChooserPresented = false
@@ -192,6 +193,7 @@ final class IdentityViewModel {
 
     private func refreshSession() async throws {
         state = try await session.refresh(rotate: rotateRefreshToken)
+        accountEmail = session.email ?? accountEmail
         refreshedAt = Date()
         scheduleProactiveRefresh()
         record(rotateRefreshToken ? "Session refreshed with rotation" : "Session refreshed without rotation")
@@ -301,19 +303,25 @@ final class IdentityViewModel {
 
     func changeEmail(_ email: String) async -> String? {
         var code: String?
-        await perform(.lab) {
-            code = try await accounts.requestEmailChange(email, token: session.tokens().access).demoCode
-            record("Simulated email change requested")
+        await perform(.changeEmail) {
+            let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+            let result = try await accounts.requestEmailChange(address, token: session.tokens().access)
+            guard !result.simulated, let demo = result.demoCode else { throw APIError.invalidResponse }
+            code = demo
+            record("Email change requested")
         }
         return code
     }
 
     func verifyEmailChange(_ code: String) async -> Bool {
         var confirmed = false
-        await perform(.lab) {
-            _ = try await accounts.verifyEmailChange(code, token: session.tokens().access)
+        await perform(.confirmEmail) {
+            let result = try await accounts.verifyEmailChange(code, token: session.tokens().access)
+            try session.confirmEmailChange(result)
+            accountEmail = session.email
+            profile = nil
             confirmed = true
-            record("Simulated email change confirmed")
+            record("Email change confirmed")
         }
         return confirmed
     }
@@ -417,6 +425,8 @@ final class IdentityViewModel {
             }
         } catch APIError.http(400) {
             switch action {
+            case .changeEmail: errorMessage = String(localized: "Enter a valid email address.")
+            case .confirmEmail: errorMessage = String(localized: "Check the code or request a new email change.")
             case .register: errorMessage = String(localized: "Check the email address and use a password of 15–128 characters.")
             case .passkeyAuthentication, .passkeyRegistration:
                 errorMessage = String(localized: "Passkey request expired or could not be verified. Start again.")

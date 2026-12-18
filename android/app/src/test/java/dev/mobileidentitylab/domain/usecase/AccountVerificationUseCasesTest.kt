@@ -55,7 +55,7 @@ class AccountVerificationUseCasesTest {
 
         override suspend fun verifyEmail(code: String?): OperationResponse {
             accountRequests += code
-            return OperationResponse(message = "Simulated email verification")
+            return OperationResponse(simulated = false, message = "Changed", accountId = "owner", email = "new@example.test")
         }
 
         override suspend fun enrollMfa() = error("Unexpected MFA enrollment")
@@ -105,6 +105,23 @@ class AccountVerificationUseCasesTest {
         assertTrue(registrationRequests.isEmpty())
         assertEquals(listOf(null, "123456"), accountRequests)
         assertEquals(existing, sessions.state.value)
+    }
+
+    @Test
+    fun `confirmed email updates the current account without replacing its credentials or MFA state`() = runBlocking {
+        sessions.acceptSession(
+            SessionResponse(
+                accountId = "owner", userId = "old@example.test", authenticated = true,
+                mfaEnabled = true, accessToken = "access", refreshToken = "refresh",
+            ),
+            TokenStorageMode.IN_MEMORY,
+        )
+        VerifyEmailUseCase(authentication, accounts, sessions, storage).confirmChange("123456")
+        val current = sessions.state.value
+        assertEquals("owner", current.accountId)
+        assertEquals("new@example.test", current.email)
+        assertTrue(current.mfaEnabled && current.authenticated)
+        assertTrue(storage.accessToken() == "access" && storage.refreshToken() == "refresh")
     }
 
     @Test

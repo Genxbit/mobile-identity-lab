@@ -53,7 +53,7 @@ The [SwiftUI client setup and journey](../README.md#ios) covers local HTTPS, ema
 
 ## Phase 11 delivered
 
-The iOS client now has native Home, Explore and Session tabs. Explore includes TOTP setup, password recovery, simulated email change and age scenarios. Home handles MFA challenges. Developer tools show backend feature status and sanitized activity. Session includes in-memory or Keychain storage, manual/reactive/proactive refresh, rotation choice, clear-local versus server logout and capability-gated development controls. Provider and passkey actions remain deferred. The simulator build and all 15 iOS tests passed on iPhone 17 Simulator with local Ktor, including recovery, refresh rotation, a protected-profile request and logout. Physical-device, VoiceOver and authenticator enrollment checks remain pending.
+The iOS client now has native Home, Explore and Session tabs. Explore includes TOTP setup, password recovery, email change and simulated age scenarios. Home handles MFA challenges. Developer tools show backend feature status and sanitized activity. Session includes in-memory or Keychain storage, manual/reactive/proactive refresh, rotation choice, clear-local versus server logout and capability-gated development controls. Provider and passkey actions remain deferred. The simulator build and all 15 iOS tests passed on iPhone 17 Simulator with local Ktor, including recovery, refresh rotation, a protected-profile request and logout. Physical-device, VoiceOver and authenticator enrollment checks remain pending.
 
 ## Phase 12 delivered
 

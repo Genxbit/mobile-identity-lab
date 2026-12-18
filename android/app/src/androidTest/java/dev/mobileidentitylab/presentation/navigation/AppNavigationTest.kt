@@ -10,14 +10,15 @@ import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.mobileidentitylab.domain.model.AuthenticationMethod
+import dev.mobileidentitylab.domain.session.SessionSnapshot
 import dev.mobileidentitylab.presentation.feature.explore.ExploreRoute
 import dev.mobileidentitylab.presentation.feature.home.HomeRoute
 import dev.mobileidentitylab.presentation.feature.profile.ProfileRoute
 import dev.mobileidentitylab.presentation.feature.session.SessionRoute
 import dev.mobileidentitylab.presentation.feature.signin.SignInMethodsRoute
 import dev.mobileidentitylab.presentation.feature.signin.SignInRoute
-import dev.mobileidentitylab.presentation.feature.signin.SignedInRoute
 import dev.mobileidentitylab.presentation.feature.signin.completeSignIn
+import dev.mobileidentitylab.presentation.feature.signin.startDemoDestination
 import dev.mobileidentitylab.presentation.feature.tools.DeveloperPanelRoute
 import dev.mobileidentitylab.presentation.feature.tools.DeveloperToolPanel
 import org.junit.Assert.assertEquals
@@ -28,6 +29,28 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AppNavigationTest {
     @Test
+    fun homeActionTracksSignInAndSignOut() = onMain {
+        val controller = createController()
+        val navigation = AppNavigator(controller)
+        fun select(tab: IdentityTab) = navigation.chrome(checkNotNull(controller.currentBackStackEntry)).onSelectTab(tab)
+        select(IdentityTab.Session)
+        navigation.open(checkNotNull(controller.currentBackStackEntry), SignInRoute())
+        navigation.completeSignIn(checkNotNull(controller.currentBackStackEntry))
+        assertTrue(controller.currentDestination?.hasRoute<HomeRoute>() == true)
+
+        val signedIn = SessionSnapshot(authenticated = true, simulated = false)
+        navigation.open(checkNotNull(controller.currentBackStackEntry), signedIn.startDemoDestination)
+        assertTrue(controller.currentDestination?.hasRoute<ProfileRoute>() == true)
+        assertTrue(controller.popBackStack())
+        select(IdentityTab.Session)
+        assertTrue(controller.currentDestination?.hasRoute<SessionRoute>() == true)
+        select(IdentityTab.Home)
+        assertTrue(controller.currentDestination?.hasRoute<HomeRoute>() == true)
+        navigation.open(checkNotNull(controller.currentBackStackEntry), SessionSnapshot().startDemoDestination)
+        assertTrue(controller.currentDestination?.hasRoute<SignInMethodsRoute>() == true)
+    }
+
+    @Test
     fun completingSignInRemovesTheMethodPickerAndCredentialsFromBackStack() = onMain {
         val controller = createController()
         val navigation = AppNavigator(controller)
@@ -37,8 +60,7 @@ class AppNavigationTest {
         navigation.open(checkNotNull(controller.currentBackStackEntry), ProfileRoute)
 
         assertTrue(controller.popBackStack())
-        assertTrue(controller.currentDestination?.hasRoute<SignedInRoute>() == true)
-        assertTrue(controller.popBackStack())
+        assertEquals(null, controller.previousBackStackEntry)
         assertTrue(controller.currentDestination?.hasRoute<HomeRoute>() == true)
     }
 
@@ -55,7 +77,8 @@ class AppNavigationTest {
 
         navigation.completeSignIn(checkNotNull(controller.currentBackStackEntry))
 
-        assertTrue(controller.popBackStack())
+        assertTrue(controller.currentDestination?.hasRoute<HomeRoute>() == true)
+        navigation.chrome(checkNotNull(controller.currentBackStackEntry)).onSelectTab(IdentityTab.Explore)
         assertTrue(controller.currentDestination?.hasRoute<ExploreRoute>() == true)
     }
 
@@ -80,7 +103,9 @@ class AppNavigationTest {
         exploreChrome.onBack()
         homeChrome.onSelectTab(IdentityTab.Home)
         assertEquals(session, controller.currentBackStackEntry)
-        navigation.chrome(session).onSelectTab(IdentityTab.Explore)
+        navigation.chrome(session).onSelectTab(IdentityTab.Home)
+        assertTrue(controller.currentDestination?.hasRoute<HomeRoute>() == true)
+        navigation.chrome(checkNotNull(controller.currentBackStackEntry)).onSelectTab(IdentityTab.Explore)
 
         val restored = checkNotNull(controller.currentBackStackEntry)
         assertTrue(restored.destination.hasRoute<ExploreRoute>())

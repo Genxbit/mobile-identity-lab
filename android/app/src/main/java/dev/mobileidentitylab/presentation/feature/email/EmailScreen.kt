@@ -61,7 +61,7 @@ internal fun EmailDetailsScreen(
         return
     }
 
-    AppScaffold(chrome, busy = state.busy, showsSimulationLabel = true, onBack = onBack) { modifier ->
+    AppScaffold(chrome, busy = state.busy, showsSimulationLabel = !changingEmail, onBack = onBack) { modifier ->
         EmailDetailsContent(
             mode = mode,
             state = state,
