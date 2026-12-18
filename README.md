@@ -106,7 +106,12 @@ Under **Developer tools → Backend connection**, enter the HTTPS base URL and t
 
 If the app reports the backend unavailable, check that Ktor and Caddy are running, the phone and Mac are on the same Wi-Fi, the active URL uses the Mac’s current IP, and the Caddy certificate is installed on the device.
 
-To try MFA, open **Explore → Protect your account** and scan the setup QR code with an authenticator app. Recovery and email verification codes are shown only in this local development flow; no email is sent.
+To test authenticator MFA with local Ktor, sign in with a verified test account and open **Explore → Protect an account**. Android requests a pending key automatically.
+
+- On the same phone, tap **Copy setup key**. In a trusted authenticator, add a time-based account named Mobile Identity Lab and paste the key. Use a test-only authenticator profile with cloud sync off. The key passes through the system clipboard.
+- From the emulator, select **Show QR code for another device** and scan it with a phone. Android uses ZXing locally to encode the server’s setup URI. The authenticator can generate codes offline.
+
+Keep the setup key and QR code private. Enter the current six-digit code and tap **Confirm setup** within three minutes. **Get a new setup key** invalidates the previous pending key. To test sign-in, sign out, wait for a fresh code, then sign in again with email and password and enter that code. Keep both clocks synchronized. Restarting the in-memory server removes the test account and enrollment.
 
 ### iOS
 

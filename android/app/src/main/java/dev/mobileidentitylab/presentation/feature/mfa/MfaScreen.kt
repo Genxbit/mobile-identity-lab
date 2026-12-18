@@ -1,16 +1,16 @@
 package dev.mobileidentitylab.presentation.feature.mfa
 
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,6 +31,10 @@ internal fun ProtectAccountScreen(
     viewModel: MfaViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(state.signedIn, state.enabled) {
+        if (state.signedIn && !state.enabled) viewModel.prepareEnrollment()
+    }
 
     AppScaffold(chrome, busy = state.busy) { modifier ->
         ProtectAccountContent(
@@ -55,35 +59,29 @@ private fun ProtectAccountContent(
     ) {
         if (state.enabled) {
             InfoBanner(stringResource(R.string.authenticator_is_enabled), R.drawable.ic_demo_shield, positive = true)
+        } else if (!state.signedIn) {
+            CenterNote(stringResource(R.string.sign_in_before_mfa_setup))
         } else if (state.setupSecret == null) {
-            DemoButton(
-                label = stringResource(R.string.set_up_authenticator),
-                enabled = !state.busy && state.signedIn,
-                onClick = onEnrollMfa,
-                loading = state.busy,
-            )
-            if (!state.signedIn) CenterNote(stringResource(R.string.sign_in_before_mfa_setup))
+            if (state.busy) CircularProgressIndicator()
+            else DemoButton(stringResource(R.string.retry), true, onEnrollMfa)
         } else {
             var enteredCode by remember(state.setupSecret) { mutableStateOf("") }
             CenterNote(stringResource(R.string.add_this_key_to_authenticator))
-            SelectionContainer {
-                Text(state.setupSecret, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
-            }
-            state.provisioningUri?.let { uri ->
-                SelectionContainer {
-                    Text(uri, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                }
-            }
+            SetupKeyActions(state.setupSecret, state.provisioningUri, enabled = !state.busy)
+            CenterNote(stringResource(R.string.setup_private))
             JourneyInput(R.string.authenticator_code, enteredCode, { enteredCode = it }, !state.busy)
             DemoButton(
                 stringResource(R.string.confirm_authenticator),
-                enabled = !state.busy && enteredCode.length == 6,
+                enabled = !state.busy && validAuthenticatorCode(enteredCode),
                 onClick = {
                     onConfirmMfaEnrollment(enteredCode)
                     enteredCode = ""
                 },
                 loading = state.busy,
             )
+            TextButton(onClick = onEnrollMfa, enabled = !state.busy) {
+                Text(stringResource(R.string.restart_authenticator_setup))
+            }
         }
         CenterNote(stringResource(R.string.mfa_server_enforced_description))
     }

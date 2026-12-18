@@ -8,6 +8,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import com.bastiaanjansen.otp.TOTPGenerator
+import java.net.URI
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -281,7 +282,17 @@ class InMemoryEmailIdentityServiceTest {
         val service = InMemoryEmailIdentityService(exposeVerificationCode = true, clock = clock)
         val session = registerAndVerify(service)
         val setup = service.enrollMfa(assertNotNull(session.accessToken))
-        val secret = assertNotNull(setup.secret)
+        val uri = URI(assertNotNull(setup.provisioningUri))
+        assertEquals("otpauth", uri.scheme)
+        assertEquals("totp", uri.host)
+        assertEquals("/Mobile Identity Lab:$EMAIL", uri.path)
+        val parameters = uri.query.split("&").associate { it.substringBefore("=") to it.substringAfter("=") }
+        assertEquals("Mobile Identity Lab", parameters["issuer"])
+        assertEquals("SHA1", parameters["algorithm"])
+        assertEquals("6", parameters["digits"])
+        assertEquals("30", parameters["period"])
+        val secret = assertNotNull(parameters["secret"])
+        assertTrue(secret == setup.secret && secret.matches(Regex("[A-Z2-7]+")))
         val generator = TOTPGenerator.Builder(secret.toByteArray(Charsets.US_ASCII)).build()
         service.confirmMfaEnrollment(assertNotNull(session.accessToken), MfaEnrollmentConfirmationRequest(generator.at(clock.instant())))
 

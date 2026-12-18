@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+internal fun validAuthenticatorCode(code: String) = code.length == 6 && code.all { it in '0'..'9' }
+
 @HiltViewModel
 internal class MfaViewModel @Inject constructor(
     private val accounts: AccountRepository,
@@ -30,6 +32,18 @@ internal class MfaViewModel @Inject constructor(
     private data class Operation(val setup: Setup? = null, val busy: Boolean = false, val error: UiText? = null)
 
     private val operation = MutableStateFlow(Operation())
+
+    init {
+        viewModelScope.launch {
+            sessions.state.collect { session ->
+                val setup = operation.value.setup ?: return@collect
+                if (!session.canOpenProfile || session.mfaEnabled || (session.accountId ?: session.userId) != setup.accountId) {
+                    operation.update { it.copy(setup = null) }
+                }
+            }
+        }
+    }
+
     val uiState = combine(sessions.state, operation) { session, action ->
         val setup = action.setup?.takeIf { session.canOpenProfile && (session.accountId ?: session.userId) == it.accountId && !session.mfaEnabled }
         MfaUiState(
@@ -40,15 +54,24 @@ internal class MfaViewModel @Inject constructor(
             busy = action.busy,
             error = action.error,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MfaUiState())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, MfaUiState())
+
+    fun prepareEnrollment() {
+        if (operation.value.setup == null && operation.value.error == null) enroll()
+    }
 
     fun enroll() {
         val session = sessions.state.value
-        if (!session.canOpenProfile || session.mfaEnabled) return
+        if (!session.canOpenProfile || session.mfaEnabled || operation.value.busy) return
 
         submit {
+            operation.update { it.copy(setup = null) }
             val setup = accounts.enrollMfa()
-            val secret = checkNotNull(setup.secret)
+            val current = sessions.state.value
+            if (!current.canOpenProfile || current.mfaEnabled ||
+                (current.accountId ?: current.userId) != (session.accountId ?: session.userId)
+            ) return@submit
+            val secret = checkNotNull(setup.secret?.takeIf { it.isNotBlank() })
             operation.update { it.copy(setup = Setup(session.accountId ?: session.userId, secret, setup.provisioningUri)) }
         }
     }
@@ -56,7 +79,7 @@ internal class MfaViewModel @Inject constructor(
     fun confirmEnrollment(code: String) {
         val session = sessions.state.value
         val setup = operation.value.setup ?: return
-        if (!session.canOpenProfile || (session.accountId ?: session.userId) != setup.accountId || code.trim().length != 6) return
+        if (!session.canOpenProfile || (session.accountId ?: session.userId) != setup.accountId || !validAuthenticatorCode(code)) return
 
         submit {
             mfa.confirmEnrollment(code)
