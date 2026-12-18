@@ -12,7 +12,7 @@ internal enum class AgeScenario(val wireValue: String, val label: Int) {
 }
 
 internal data class AgeAssuranceUiState(
-    val scenario: AgeScenario = AgeScenario.Ages16To17,
+    val scenario: AgeScenario = AgeScenario.Adult,
     val running: Boolean = false,
     val error: UiText? = null,
     val resultMessage: String? = null,

@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+internal fun canCompleteRecovery(code: String, password: String): Boolean =
+    code.trim().length == 6 && password.isNotBlank() && password.codePointCount(0, password.length) in 15..128
+
 @HiltViewModel
 internal class RecoveryViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
@@ -32,7 +35,7 @@ internal class RecoveryViewModel @Inject constructor(
 
     fun complete(code: String, newPassword: String) {
         val email = uiState.value.requestedEmail ?: return
-        if (code.isBlank() || newPassword.isBlank()) return
+        if (!canCompleteRecovery(code, newPassword)) return
         submit(RecoveryOperation.Confirm) {
             val message = completeRecovery(email, code, newPassword)
             mutableUiState.update { it.copy(completionMessage = message, demoCode = null) }

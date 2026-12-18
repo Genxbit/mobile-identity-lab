@@ -1,7 +1,7 @@
 package dev.mobileidentitylab.presentation.feature.recovery
 
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,15 +16,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.presentation.components.CenterNote
-import dev.mobileidentitylab.presentation.components.CodeField
 import dev.mobileidentitylab.presentation.components.DemoButton
-import dev.mobileidentitylab.presentation.components.DemoCodeCard
-import dev.mobileidentitylab.presentation.components.DemoPageLayout
+import dev.mobileidentitylab.presentation.components.DemoCode
 import dev.mobileidentitylab.presentation.components.IdentityErrorDialog
-import dev.mobileidentitylab.presentation.components.JourneyBody
-import dev.mobileidentitylab.presentation.components.JourneyField
-import dev.mobileidentitylab.presentation.components.JourneyHeading
-import dev.mobileidentitylab.presentation.components.TestEmailField
+import dev.mobileidentitylab.presentation.components.JourneyDetail
+import dev.mobileidentitylab.presentation.components.JourneyInput
 import dev.mobileidentitylab.presentation.navigation.AppScaffold
 import dev.mobileidentitylab.presentation.navigation.DestinationChrome
 import dev.mobileidentitylab.presentation.theme.IdentityLabTheme
@@ -35,6 +31,11 @@ internal fun RecoveryScreen(
     viewModel: RecoveryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (state.completionMessage != null) {
+        LaunchedEffect(Unit) { chrome.onBack() }
+        return
+    }
 
     AppScaffold(chrome, busy = state.busy) { modifier ->
         RecoveryContent(
@@ -54,17 +55,16 @@ private fun RecoveryContent(
     onComplete: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    DemoPageLayout(modifier) {
-        val title = if (state.requestedEmail == null) R.string.recover_access else R.string.finish_account_recovery
-        JourneyHeading(stringResource(title))
-        when {
-            state.completionMessage != null -> Text(state.completionMessage)
-            state.requestedEmail == null -> RequestRecoveryCode(
+    JourneyDetail(R.drawable.ic_demo_recovery, R.string.recover_access, R.string.recovery_description, modifier) {
+        if (state.requestedEmail == null) {
+            RequestRecoveryCode(
                 busy = state.busy,
                 loading = state.operation == RecoveryOperation.RequestCode,
                 onStart = onStart,
             )
-            else -> ConfirmRecovery(
+        } else {
+            ConfirmRecovery(
+                email = state.requestedEmail,
                 demoCode = state.demoCode,
                 busy = state.busy,
                 loading = state.operation == RecoveryOperation.Confirm,
@@ -78,11 +78,7 @@ private fun RecoveryContent(
 private fun RequestRecoveryCode(busy: Boolean, loading: Boolean, onStart: (String) -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
 
-    TestEmailField(
-        value = email,
-        onValueChange = { email = it },
-        enabled = !busy,
-    )
+    JourneyInput(R.string.test_email, email, { email = it }, !busy, KeyboardType.Email)
     DemoButton(
         label = stringResource(R.string.start_demo_recovery),
         enabled = !busy && email.isNotBlank(),
@@ -94,6 +90,7 @@ private fun RequestRecoveryCode(busy: Boolean, loading: Boolean, onStart: (Strin
 
 @Composable
 private fun ConfirmRecovery(
+    email: String,
     demoCode: String?,
     busy: Boolean,
     loading: Boolean,
@@ -102,26 +99,18 @@ private fun ConfirmRecovery(
     var code by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
-    JourneyBody(stringResource(R.string.use_the_code_shown_in_this_demo))
-    demoCode?.let { DemoCodeCard(it) }
-    CodeField(
-        value = code,
-        onValueChange = { code = it },
-        enabled = !busy,
-    )
-    JourneyField(
-        value = password,
-        onValueChange = { password = it },
-        label = stringResource(R.string.new_test_password),
-        enabled = !busy,
+    JourneyInput(R.string.test_email, email, {}, !busy, KeyboardType.Email, readOnly = true)
+    if (demoCode != null) DemoCode(R.string.simulated_recovery_code, demoCode)
+    else CenterNote(stringResource(R.string.no_email_will_be_sent))
+    JourneyInput(R.string.recovery_code, code, { code = it }, !busy)
+    JourneyInput(
+        R.string.new_test_password, password, { password = it }, !busy,
         keyboardType = KeyboardType.Password,
         visualTransformation = PasswordVisualTransformation(),
-        leadingIcon = R.drawable.ic_demo_lock,
     )
-    CenterNote(stringResource(R.string.test_account_password_requirement))
     DemoButton(
         label = stringResource(R.string.confirm_recovery),
-        enabled = !busy && code.isNotBlank() && password.isNotBlank(),
+        enabled = !busy && canCompleteRecovery(code, password),
         onClick = { onComplete(code, password) },
         loading = loading,
     )

@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mobileidentitylab.domain.repository.AccountRepository
-import dev.mobileidentitylab.presentation.components.UiText
 import dev.mobileidentitylab.presentation.components.toOperationError
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -23,7 +22,7 @@ internal class AgeAssuranceViewModel @Inject constructor(
         AgeAssuranceUiState(
             scenario = AgeScenario.entries.firstOrNull {
                 it.wireValue == savedStateHandle.get<String>(ScenarioKey)
-            } ?: AgeScenario.Ages16To17,
+            } ?: AgeScenario.Adult,
         ),
     )
     val uiState = state.asStateFlow()

@@ -33,9 +33,10 @@ class AgeAssuranceViewModelTest {
 
     @Test
     fun `selected scenario survives recreation and duplicate submits are ignored`() = runTest {
-        viewModel.selectScenario(AgeScenario.Adult)
+        assertEquals(AgeScenario.Adult, viewModel.uiState.value.scenario)
+        viewModel.selectScenario(AgeScenario.Ages16To17)
         val restored = AgeAssuranceViewModel(accounts, savedState)
-        assertEquals(AgeScenario.Adult, restored.uiState.value.scenario)
+        assertEquals(AgeScenario.Ages16To17, restored.uiState.value.scenario)
 
         restored.runDemo()
         assertTrue(restored.uiState.value.running)
@@ -43,8 +44,8 @@ class AgeAssuranceViewModelTest {
         restored.selectScenario(AgeScenario.Under13)
         advanceUntilIdle()
 
-        assertEquals(listOf("18-plus"), accounts.requests)
-        assertEquals(AgeScenario.Adult, restored.uiState.value.scenario)
+        assertEquals(listOf("16-17"), accounts.requests)
+        assertEquals(AgeScenario.Ages16To17, restored.uiState.value.scenario)
         assertFalse(restored.uiState.value.running)
         assertEquals("Simulation completed", restored.uiState.value.resultMessage)
     }

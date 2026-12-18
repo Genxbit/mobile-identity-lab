@@ -60,6 +60,15 @@ class RecoveryViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
+    fun `recovery checks code length and counts password code points without trimming`() {
+        assertFalse(canCompleteRecovery("12345", "a".repeat(15)))
+        assertFalse(canCompleteRecovery("123456", "a".repeat(14)))
+        assertEquals(true, canCompleteRecovery("123456", " " + "a".repeat(14)))
+        assertEquals(true, canCompleteRecovery("123456", "🔑".repeat(128)))
+        assertFalse(canCompleteRecovery("123456", "a".repeat(129)))
+    }
+
+    @Test
     fun `failed request stays on email step and clears the previous demo code`() = runTest {
         viewModel.start("first@example.test")
         advanceUntilIdle()

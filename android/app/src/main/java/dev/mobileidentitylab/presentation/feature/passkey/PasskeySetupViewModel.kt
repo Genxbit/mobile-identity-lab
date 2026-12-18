@@ -38,7 +38,6 @@ internal class PasskeySetupViewModel @Inject constructor(
     private val registration = MutableStateFlow(Registration())
     val uiState = combine(sessions.state, lab.state, registration) { session, generation, current ->
         PasskeySetupUiState(
-            userId = session.userId,
             signedIn = session.canOpenProfile,
             registered = current.registeredGeneration == generation,
             registering = current.running,

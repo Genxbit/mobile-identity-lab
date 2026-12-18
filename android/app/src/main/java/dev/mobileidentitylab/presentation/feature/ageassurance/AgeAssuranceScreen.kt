@@ -9,12 +9,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mobileidentitylab.R
+import dev.mobileidentitylab.presentation.components.CenterNote
 import dev.mobileidentitylab.presentation.components.ChoiceMenu
 import dev.mobileidentitylab.presentation.components.DemoButton
-import dev.mobileidentitylab.presentation.components.DemoPageLayout
 import dev.mobileidentitylab.presentation.components.IdentityErrorDialog
-import dev.mobileidentitylab.presentation.components.InfoBanner
-import dev.mobileidentitylab.presentation.components.JourneyHeading
+import dev.mobileidentitylab.presentation.components.JourneyDetail
 import dev.mobileidentitylab.presentation.navigation.AppScaffold
 import dev.mobileidentitylab.presentation.navigation.DestinationChrome
 import dev.mobileidentitylab.presentation.theme.IdentityLabTheme
@@ -39,9 +38,9 @@ private fun AgeAssuranceContent(
     onRun: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    DemoPageLayout(modifier) {
-        JourneyHeading(stringResource(R.string.explore_age_assurance))
-        Text(stringResource(R.string.age_assurance_simulation_intro))
+    JourneyDetail(
+        R.drawable.ic_age_signals, R.string.explore_age_assurance, R.string.age_assurance_simulation_intro, modifier,
+    ) {
         ChoiceMenu(R.string.demo_signal, state.scenario, AgeScenario.entries, !state.running, onSelectScenario) {
             stringResource(it.label)
         }
@@ -52,7 +51,7 @@ private fun AgeAssuranceContent(
             loading = state.running,
         )
         state.resultMessage?.let { Text(it) }
-        InfoBanner(stringResource(R.string.age_assurance_simulation_disclaimer), R.drawable.ic_demo_info)
+        CenterNote(stringResource(R.string.age_assurance_simulation_disclaimer))
     }
 }
 

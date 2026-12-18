@@ -1,40 +1,24 @@
 package dev.mobileidentitylab.presentation.feature.email
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.presentation.components.CenterNote
-import dev.mobileidentitylab.presentation.components.CodeEntry
 import dev.mobileidentitylab.presentation.components.DemoButton
-import dev.mobileidentitylab.presentation.components.DemoCodeCard
-import dev.mobileidentitylab.presentation.components.DemoPageLayout
+import dev.mobileidentitylab.presentation.components.DemoCode
 import dev.mobileidentitylab.presentation.components.IdentityErrorDialog
-import dev.mobileidentitylab.presentation.components.JourneyField
-import dev.mobileidentitylab.presentation.components.JourneyHeading
+import dev.mobileidentitylab.presentation.components.JourneyDetail
+import dev.mobileidentitylab.presentation.components.JourneyInput
 import dev.mobileidentitylab.presentation.navigation.AppScaffold
 import dev.mobileidentitylab.presentation.navigation.DestinationChrome
 import dev.mobileidentitylab.presentation.theme.IdentityLabTheme
@@ -71,34 +55,11 @@ private fun EmailDetailsContent(
     onSubmitCode: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    DemoPageLayout(modifier) {
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            val accent = MaterialTheme.colorScheme.primary
-            Box(
-                Modifier.size(128.dp).background(accent.copy(alpha = 0.1f), RoundedCornerShape(32.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_demo_mail), null, Modifier.size(56.dp), tint = accent)
-            }
-            JourneyHeading(stringResource(R.string.manage_your_email))
-            Text(
-                stringResource(if (state.signedIn) R.string.email_change_description else R.string.email_change_sign_in),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-
+    JourneyDetail(R.drawable.ic_method_mail, R.string.manage_your_email, R.string.email_change_description, modifier) {
         if (state.prompt == null) {
-            JourneyField(
-                value = state.newEmail,
-                onValueChange = onEditEmail,
-                label = stringResource(R.string.new_test_email),
-                enabled = state.signedIn && !state.busy,
-                keyboardType = KeyboardType.Email,
+            JourneyInput(
+                R.string.new_test_email, state.newEmail, onEditEmail,
+                enabled = state.signedIn && !state.busy, keyboardType = KeyboardType.Email,
             )
             DemoButton(
                 label = stringResource(R.string.request_email_change),
@@ -106,18 +67,19 @@ private fun EmailDetailsContent(
                 onClick = onRequestCode,
                 loading = state.busy,
             )
-        }
-        state.prompt?.let { prompt ->
-            var code by remember { mutableStateOf("") }
-            CenterNote(stringResource(R.string.simulated_verification_code))
-            prompt.demoCode?.let { DemoCodeCard(it) }
-            CodeEntry(
-                code, { code = it }, R.string.confirm_email_change, state.busy, onSubmitCode,
-                canSubmit = code.length == 6,
+            if (!state.signedIn) CenterNote(stringResource(R.string.email_change_sign_in))
+        } else {
+            var code by remember(state.prompt) { mutableStateOf("") }
+            state.prompt.demoCode?.let { DemoCode(R.string.simulated_verification_code, it) }
+            JourneyInput(R.string.verification_code, code, { code = it }, !state.busy)
+            DemoButton(
+                stringResource(R.string.confirm_email_change),
+                enabled = !state.busy && code.length == 6,
+                onClick = { onSubmitCode(code) },
                 loading = state.verifying,
             )
         }
-        CenterNote(stringResource(R.string.email_change_simulation))
+        CenterNote(stringResource(R.string.verification_delivery_notice))
     }
 }
 
