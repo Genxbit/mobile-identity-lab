@@ -1,9 +1,10 @@
 package dev.mobileidentitylab.presentation.feature.signin
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
@@ -17,17 +18,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.domain.model.AuthenticationMethod
 import dev.mobileidentitylab.presentation.components.DemoButton
 import dev.mobileidentitylab.presentation.components.DemoPageLayout
-import dev.mobileidentitylab.presentation.components.JourneyHero
 import dev.mobileidentitylab.presentation.navigation.AppScaffold
 import dev.mobileidentitylab.presentation.navigation.DestinationChrome
 import dev.mobileidentitylab.presentation.theme.IdentityLabTheme
@@ -56,12 +62,24 @@ private fun SignInMethodsContent(
     modifier: Modifier = Modifier,
 ) {
     DemoPageLayout(modifier, journeySpacing = true) {
-        JourneyHero(
+        Image(
+            painterResource(R.drawable.demo_card_locked),
+            contentDescription = null,
+            modifier = Modifier.align(Alignment.CenterHorizontally).width(200.dp),
+        )
+        Text(
             stringResource(R.string.choose_a_sign_in_method),
-            signedIn = false,
-            compact = true,
-            spacing = 18.dp,
-            headingModifier = Modifier.widthIn(max = 300.dp),
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp).semantics { heading() },
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(R.string.sign_in_method_subtitle),
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+            textAlign = TextAlign.Center,
         )
         Column(Modifier.padding(top = 22.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AuthenticationMethod.entries.forEach { method ->
@@ -72,7 +90,7 @@ private fun SignInMethodsContent(
                 )
             }
         }
-        DemoButton(stringResource(R.string.continue_action), enabled = true, onClick = onContinue, modifier = Modifier.padding(top = 34.dp))
+        DemoButton(stringResource(R.string.continue_action), enabled = true, onClick = onContinue, modifier = Modifier.padding(top = 20.dp))
     }
 }
 
@@ -96,23 +114,25 @@ private fun MethodChoice(method: AuthenticationMethod, selected: Boolean, onClic
         AuthenticationMethod.OIDC_PKCE -> stringResource(R.string.oidc)
     }
     ListItem(
-        modifier = Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick),
-        headlineContent = { Text(label) },
+        modifier = Modifier.clip(MaterialTheme.shapes.large).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        headlineContent = { Text(label, style = MaterialTheme.typography.titleMedium) },
         supportingContent = if (method == AuthenticationMethod.OIDC_PKCE) {
             { Text(stringResource(R.string.not_configured)) }
         } else null,
         leadingContent = { Icon(painterResource(method.icon()), contentDescription = null) },
         trailingContent = { RadioButton(selected = selected, onClick = null) },
         colors = ListItemDefaults.colors(
-            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+            leadingIconColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+            else MaterialTheme.colorScheme.surface,
         ),
     )
 }
 
 private fun AuthenticationMethod.icon() = when (this) {
-    AuthenticationMethod.EMAIL_PASSWORD -> R.drawable.ic_demo_mail
-    AuthenticationMethod.PASSKEY -> R.drawable.ic_demo_key
-    AuthenticationMethod.GOOGLE -> R.drawable.ic_demo_person
-    AuthenticationMethod.FACEBOOK -> R.drawable.ic_demo_people
-    AuthenticationMethod.OIDC_PKCE -> R.drawable.ic_demo_provider
+    AuthenticationMethod.EMAIL_PASSWORD -> R.drawable.ic_method_mail
+    AuthenticationMethod.PASSKEY -> R.drawable.ic_method_key
+    AuthenticationMethod.GOOGLE -> R.drawable.ic_method_person
+    AuthenticationMethod.FACEBOOK -> R.drawable.ic_method_people
+    AuthenticationMethod.OIDC_PKCE -> R.drawable.ic_method_provider
 }

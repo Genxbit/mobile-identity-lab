@@ -36,6 +36,7 @@
     <string name="email_change_simulation">Confirmation changes your account email. Delivery is simulated. No email is sent.</string>
     <string name="simulated_verification_code">Development verification code</string>
     <string name="check_health">Check health</string>
+    <string name="sign_in_method_subtitle">Select how you want to explore the demo.</string>
     <string name="choose_a_sign_in_method">Choose a sign-in method</string>
     <string name="choose_age_range">Choose a demo scenario</string>
     <string name="clear_credentials">Clear credentials</string>
