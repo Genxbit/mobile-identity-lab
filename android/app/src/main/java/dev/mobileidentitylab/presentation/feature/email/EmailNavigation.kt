@@ -11,22 +11,8 @@ import kotlinx.serialization.Serializable
 @SerialName("dev.mobileidentitylab.presentation.identity.IdentityDestination.ManageEmail")
 internal data object ManageEmailRoute : AppDestination
 
-@Serializable
-@SerialName("dev.mobileidentitylab.presentation.identity.IdentityDestination.VerifyEmail")
-internal data object VerifyEmailRoute : AppDestination
-
-@Serializable
-@SerialName("dev.mobileidentitylab.presentation.identity.IdentityDestination.ChangeEmail")
-internal data object ChangeEmailRoute : AppDestination
-
 internal fun NavGraphBuilder.emailNavigation(navigator: AppNavigator) {
     composable<ManageEmailRoute> { entry ->
-        ManageEmailScreen(
-            chrome = navigator.chrome(entry),
-            onVerifyEmail = { navigator.open(entry, VerifyEmailRoute) },
-            onChangeEmail = { navigator.open(entry, ChangeEmailRoute) },
-        )
+        EmailDetailsScreen(navigator.chrome(entry), EmailMode.Change)
     }
-    composable<VerifyEmailRoute> { entry -> EmailDetailsScreen(navigator.chrome(entry), EmailMode.Verify) }
-    composable<ChangeEmailRoute> { entry -> EmailDetailsScreen(navigator.chrome(entry), EmailMode.Change) }
 }

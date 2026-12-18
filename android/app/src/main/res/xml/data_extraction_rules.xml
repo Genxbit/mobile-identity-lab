@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/identity_session.preferences_pb" />
+        <exclude domain="sharedpref" path="identity_backend.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/identity_session.preferences_pb" />
+        <exclude domain="sharedpref" path="identity_backend.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -6,6 +6,7 @@ internal data class EmailCodePrompt(val demoCode: String?)
 internal enum class EmailOperation { RequestVerification, RequestChange, Confirm }
 
 internal data class EmailManagementUiState(
+    val signedIn: Boolean = false,
     val newEmail: String = "",
     val prompt: EmailCodePrompt? = null,
     val operation: EmailOperation? = null,

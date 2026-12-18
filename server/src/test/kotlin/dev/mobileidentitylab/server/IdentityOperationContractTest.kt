@@ -22,6 +22,37 @@ import java.time.ZoneId
 
 class IdentityOperationContractTest {
     @Test
+    fun `simulated email change requires an authenticated session and supports retry without changing profile`() = testApplication {
+        application { module(emailIdentityService = InMemoryEmailIdentityService(exposeVerificationCode = true)) }
+        suspend fun post(path: String, token: String?, body: String) = client.post("/api/v1/$path") {
+            if (token != null) bearer(token)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        val change = """{"newEmail":"replacement@example.test"}"""
+        assertEquals(HttpStatusCode.Unauthorized, post("email/change", null, change).status)
+        val registration = post("auth/register", null, credentials).bodyAsText()
+        val token = jsonValue(registration, "accessToken")
+        assertEquals(HttpStatusCode.Forbidden, post("email/change", token, change).status)
+        val verification = jsonValue(registration, "demoCode")
+        post("auth/email/verify", token, """{"code":"$verification"}""")
+        val response = post("email/change", token, change)
+        assertEquals(HttpStatusCode.OK, response.status)
+        val demo = jsonValue(response.bodyAsText(), "demoCode")
+        val confirm = """{"code":"$demo"}"""
+        val other = jsonValue(post("auth/login", null, credentials).bodyAsText(), "accessToken")
+        assertEquals(HttpStatusCode.BadRequest, post("email/verify", other, confirm).status)
+        assertEquals(HttpStatusCode.BadRequest, post("email/verify", token, """{"code":"000000"}""").status)
+        val confirmed = post("email/verify", token, confirm)
+        assertEquals(HttpStatusCode.OK, confirmed.status)
+        assertTrue(confirmed.bodyAsText().contains("\"simulated\":true"))
+        assertEquals(HttpStatusCode.BadRequest, post("email/verify", token, confirm).status)
+        val profile = client.get("/api/v1/profile") { bearer(token) }
+        assertEquals(HttpStatusCode.OK, profile.status)
+        assertFalse(profile.bodyAsText().contains("replacement@example.test"))
+    }
+
+    @Test
     fun `age assurance scenario remains an explicit simulation with no decision`() = testApplication {
         application { module(labControlsEnabled = false) }
         val response = client.post("/api/v1/age-assurance/simulate") {

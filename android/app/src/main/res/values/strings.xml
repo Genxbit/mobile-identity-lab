@@ -31,7 +31,10 @@
     <string name="backend_base_url">Backend base URL</string>
     <string name="backend_connection">Backend connection</string>
     <string name="cancel">Cancel</string>
-    <string name="change_demo_email">Change demo email</string>
+    <string name="email_change_description">Change the email on this demo account.</string>
+    <string name="email_change_sign_in">Sign in and verify your email before requesting a change.</string>
+    <string name="email_change_simulation">This is simulated. No email is sent and mailbox access is not verified.</string>
+    <string name="simulated_verification_code">Simulated verification code</string>
     <string name="check_health">Check health</string>
     <string name="choose_a_sign_in_method">Choose a sign-in method</string>
     <string name="choose_age_range">Choose a demo scenario</string>

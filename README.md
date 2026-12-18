@@ -102,7 +102,9 @@ export MAC_LAN_IP="$(ipconfig getifaddr en0)"
 
 Open the app and create a disposable test account. Use a password with at least 15 characters, then complete the in-app email verification using the development code. No `adb reverse` is needed. Keep this setup on a trusted local network; do not use personal credentials.
 
-If the app reports the backend unavailable, check that Ktor and Caddy are running, the phone and Mac are on the same Wi-Fi, the build uses the Mac’s current IP, and the Caddy certificate is installed on the device.
+Under **Developer tools → Backend connection**, enter the HTTPS base URL and tap **Save URL**. Android remembers the saved URL across restarts and uses it in preference to the build default. Switching backends clears the previous session.
+
+If the app reports the backend unavailable, check that Ktor and Caddy are running, the phone and Mac are on the same Wi-Fi, the active URL uses the Mac’s current IP, and the Caddy certificate is installed on the device.
 
 To try MFA, open **Explore → Protect your account** and scan the setup QR code with an authenticator app. Recovery and email verification codes are shown only in this local development flow; no email is sent.
 

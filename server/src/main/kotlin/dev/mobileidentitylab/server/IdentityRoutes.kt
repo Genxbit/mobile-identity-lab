@@ -99,6 +99,13 @@ fun Route.identityRoutes(
         }
     }
 
+    post(IdentityOperation.EMAIL_CHANGE.path) {
+        respondIdentity { call.respond(emailIdentityService.requestEmailChange(call.bearerToken(), call.receive())) }
+    }
+    post(IdentityOperation.EMAIL_VERIFY.path) {
+        respondIdentity { call.respond(emailIdentityService.confirmEmailChange(call.bearerToken(), call.receive())) }
+    }
+
     IdentityOperation.entries
         .filterNot { it in EXPLICITLY_ROUTED_ACTIONS }
         .forEach { action ->
@@ -158,6 +165,8 @@ private fun ApplicationCall.bearerToken(): String? =
     request.headers["Authorization"]?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")
 
 private val EXPLICITLY_ROUTED_ACTIONS = setOf(
+    IdentityOperation.EMAIL_CHANGE,
+    IdentityOperation.EMAIL_VERIFY,
     IdentityOperation.REGISTER,
     IdentityOperation.LOGIN,
     IdentityOperation.PASSKEY_REGISTRATION_OPTIONS,

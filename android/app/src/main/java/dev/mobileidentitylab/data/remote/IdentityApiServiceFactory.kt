@@ -1,5 +1,7 @@
 package dev.mobileidentitylab.data.remote
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.mobileidentitylab.domain.repository.PreparedBackend
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -34,14 +36,40 @@ class RetrofitIdentityApiServiceFactory @Inject constructor(
 
 /** Shares one configured set of API interfaces so changing the base URL affects every repository. */
 @Singleton
-class IdentityApiProvider @Inject constructor(
+class IdentityApiProvider internal constructor(
     private val factory: RetrofitIdentityApiServiceFactory,
     private val authorizationInterceptor: BackendAuthorizationInterceptor,
-    @Named("api_base_url") baseUrl: String,
+    baseUrl: String,
+    savedUrl: String?,
+    private val saveUrl: (String) -> Unit,
 ) {
+    @Inject constructor(
+        factory: RetrofitIdentityApiServiceFactory,
+        authorizationInterceptor: BackendAuthorizationInterceptor,
+        @Named("api_base_url") baseUrl: String,
+        @ApplicationContext context: Context,
+    ) : this(
+        factory,
+        authorizationInterceptor,
+        baseUrl,
+        context.backendPreferences.getString(URL_KEY, null),
+        { url -> context.backendPreferences.edit().putString(URL_KEY, url).apply() },
+    )
+
+    private companion object {
+        const val URL_KEY = "base_url"
+        val Context.backendPreferences get() = getSharedPreferences("identity_backend", Context.MODE_PRIVATE)
+    }
+
     private data class Backend(val url: String, val services: IdentityApiServices)
 
-    @Volatile private var backend = Backend(baseUrl.trimEnd('/'), factory.create(baseUrl.trimEnd('/')))
+    @Volatile private var backend = savedUrl?.let { url ->
+        try {
+            buildBackend(url)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    } ?: Backend(baseUrl.trimEnd('/'), factory.create(baseUrl.trimEnd('/')))
 
     init {
         authorizationInterceptor.configureBackend(backend.url)
@@ -56,6 +84,7 @@ class IdentityApiProvider @Inject constructor(
         return PreparedBackend(candidate.url) {
             authorizationInterceptor.configureBackend(candidate.url)
             backend = candidate
+            saveUrl(candidate.url)
         }
     }
 

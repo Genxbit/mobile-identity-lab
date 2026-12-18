@@ -13,6 +13,7 @@ import com.bastiaanjansen.otp.SecretGenerator
 
 data class CredentialRequest(val email: String? = null, val password: String? = null)
 data class RefreshRequest(val refreshToken: String? = null, val rotateRefreshToken: Boolean = true)
+data class EmailChangeRequest(val newEmail: String? = null)
 data class EmailVerificationRequest(val code: String? = null)
 data class MfaEnrollmentConfirmationRequest(val code: String? = null)
 data class MfaCodeRequest(val code: String? = null, val challengeId: String? = null)
@@ -43,6 +44,8 @@ interface EmailIdentityService {
     fun logout(accessToken: String?): OperationResult
     fun expire(accessToken: String?): OperationResult
     fun verifyEmail(accessToken: String?, request: EmailVerificationRequest): OperationResult
+    fun requestEmailChange(accessToken: String?, request: EmailChangeRequest): OperationResult
+    fun confirmEmailChange(accessToken: String?, request: EmailVerificationRequest): OperationResult
     fun profile(accessToken: String?): ProfileResult
     fun reset(): OperationResult
     fun verifiedAccount(accessToken: String?): VerifiedAccount?
@@ -87,6 +90,7 @@ class InMemoryEmailIdentityService(
         var refreshHash: String,
         var accessExpiresAt: Instant,
         val refreshExpiresAt: Instant,
+        var emailChangePending: Boolean = false,
     )
     private data class PendingChallenge(val email: String, val expiresAt: Instant, var attempts: Int = 0)
     private data class RecoveryChallenge(val code: String, val expiresAt: Instant, val localPasswordAccount: Boolean, var attempts: Int = 0)
@@ -221,6 +225,32 @@ class InMemoryEmailIdentityService(
         }
         accounts[session.email] = account.copy(verified = true, verificationCode = null, verificationExpiresAt = null, verificationAttempts = 0)
         return OperationResult(message = "Email verified")
+    }
+
+    private fun emailChangeSession(accessToken: String?): Session {
+        val session = findSession(accessToken)
+            ?: throw IdentityOperationRequestException("Sign in before changing email", HttpStatusCode.Unauthorized.value)
+        if (!accounts[session.email].isAuthenticated()) {
+            throw IdentityOperationRequestException("Verify your email first", HttpStatusCode.Forbidden.value)
+        }
+        return session
+    }
+
+    @Synchronized
+    override fun requestEmailChange(accessToken: String?, request: EmailChangeRequest): OperationResult {
+        val session = emailChangeSession(accessToken)
+        normalizeEmail(request.newEmail)
+        session.emailChangePending = true
+        return OperationResult(simulated = true, message = "Simulated email change requested", demoCode = "123456")
+    }
+
+    @Synchronized
+    override fun confirmEmailChange(accessToken: String?, request: EmailVerificationRequest): OperationResult {
+        val session = emailChangeSession(accessToken)
+        if (!session.emailChangePending) throw IdentityOperationRequestException("Request an email change first")
+        if (request.code != "123456") throw IdentityOperationRequestException("Invalid demo email verification code")
+        session.emailChangePending = false
+        return OperationResult(simulated = true, message = "Simulated email change confirmed")
     }
 
     override fun profile(accessToken: String?): ProfileResult {

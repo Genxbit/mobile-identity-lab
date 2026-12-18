@@ -39,17 +39,24 @@ class RepositoriesTest {
     private lateinit var sessions: InMemorySessionManager
     private lateinit var tokenStorage: TestTokenStorage
 
+    private var savedUrl: String? = null
+
+    private fun createProvider(): IdentityApiProvider {
+        val authorizationInterceptor = BackendAuthorizationInterceptor(tokenStorage, BackendOrigin())
+        val client = OkHttpClient.Builder().addInterceptor(authorizationInterceptor).build()
+        return IdentityApiProvider(
+            RetrofitIdentityApiServiceFactory(client),
+            authorizationInterceptor,
+            server.url("/").toString(),
+            savedUrl,
+        ) { savedUrl = it }
+    }
+
     @Before fun setUp() {
         server.start()
         tokenStorage = TestTokenStorage()
         runBlocking { tokenStorage.save("held-access", "held-refresh", TokenStorageMode.IN_MEMORY) }
-        val authorizationInterceptor = BackendAuthorizationInterceptor(tokenStorage, BackendOrigin())
-        val client = OkHttpClient.Builder().addInterceptor(authorizationInterceptor).build()
-        val apiProvider = IdentityApiProvider(
-            RetrofitIdentityApiServiceFactory(client),
-            authorizationInterceptor,
-            server.url("/").toString(),
-        )
+        val apiProvider = createProvider()
         developerToolsRepository = DeveloperToolsRepositoryImpl(apiProvider)
         authenticationRepository = AuthenticationRepositoryImpl(apiProvider)
         accountRepository = AccountRepositoryImpl(apiProvider)
@@ -95,6 +102,20 @@ class RepositoriesTest {
         assertEquals("""{"email":"learner@example.test"}""", request.body.readUtf8())
     }
 
+    @Test fun `email changes use the simulated account routes for request and confirmation`() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"simulated":true,"demoCode":"123456"}"""))
+        server.enqueue(MockResponse().setBody("""{"simulated":true,"message":"Confirmed"}"""))
+
+        val code = checkNotNull(accountRepository.requestEmailChange("new@example.test"))
+        val change = server.takeRequest()
+        assertEquals("/api/v1/email/change", change.path)
+        assertEquals("""{"newEmail":"new@example.test"}""", change.body.readUtf8())
+        assertEquals("Confirmed", accountRepository.verifyEmail(code).message)
+        val confirmation = server.takeRequest()
+        assertEquals("/api/v1/email/verify", confirmation.path)
+        assertTrue(confirmation.body.readUtf8() == """{"code":"123456"}""")
+    }
+
     @Test fun `restoration refreshes an anonymous session and accepts the refreshed pair`() = runBlocking {
         server.enqueue(MockResponse().setBody("""{"sessionStatus":"anonymous"}"""))
         server.enqueue(MockResponse().setBody(
@@ -122,6 +143,16 @@ class RepositoriesTest {
         sessionRepository.restoreSession(rotate = true)
         assertNull(tokenStorage.refreshToken())
         assertFalse(sessions.state.value.authenticated)
+    }
+
+    @Test fun `restart restores the last activated HTTPS backend and ignores invalid edits`() = runBlocking {
+        val switch = SwitchBackendUseCase(developerToolsRepository, sessions, LabGeneration(), sessionRepository)
+        val url = "https://backend.example.test:8443"
+        switch("$url/")
+        assertTrue(runCatching { switch("http://invalid.example.test") }.isFailure)
+        assertEquals(url, createProvider().backendUrl)
+        savedUrl = "http://invalid.example.test"
+        assertEquals(server.url("/").toString().trimEnd('/'), createProvider().backendUrl)
     }
 
     @Test fun `invalid backend leaves the active configuration and credentials untouched`() = runBlocking {

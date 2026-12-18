@@ -17,9 +17,7 @@ enum class IdentityOperation(val path: String, val method: String = "POST") {
 /** Flexible input for the learning skeleton. Endpoints are typed by action and documented in OpenAPI. */
 data class IdentityOperationRequest(
     val email: String? = null,
-    val newEmail: String? = null,
     val password: String? = null,
-    val code: String? = null,
     val rotateRefreshToken: Boolean? = null,
     val scenario: String? = null,
 )
@@ -48,7 +46,6 @@ class StubIdentityOperationService : IdentityOperationService {
     private val users = linkedSetOf<String>()
     private var currentUser: String? = null
     private var active = false
-    private var pendingEmail: String? = null
     private var tokenVersion = 0
     private var lastRefreshToken = "lab-refresh-0"
 
@@ -87,20 +84,8 @@ class StubIdentityOperationService : IdentityOperationService {
                 active = false
                 IdentityOperationResponse(message = "Simulated session expired", sessionStatus = "expired")
             }
-            IdentityOperation.EMAIL_VERIFY -> {
-                if (currentUser == null) fail("Sign in before verifying email")
-                if (request.code == null) IdentityOperationResponse(message = "Simulated email verification started; use demo code 123456", demoCode = "123456")
-                else {
-                    if (request.code != "123456") fail("Invalid demo email verification code")
-                    pendingEmail?.let { replacement -> users.remove(currentUser); users.add(replacement); currentUser = replacement; pendingEmail = null }
-                    IdentityOperationResponse(message = "Simulated email verification completed", userId = currentUser)
-                }
-            }
-            IdentityOperation.EMAIL_CHANGE -> {
-                if (currentUser == null) fail("Sign in before changing email")
-                pendingEmail = request.newEmail?.trim()?.lowercase() ?: fail("New email is required")
-                IdentityOperationResponse(message = "Simulated email change requested; use demo code 123456", demoCode = "123456")
-            }
+            IdentityOperation.EMAIL_VERIFY, IdentityOperation.EMAIL_CHANGE ->
+                error("Email changes require the authenticated session routes")
             IdentityOperation.AGE_ASSURANCE_SCENARIO -> IdentityOperationResponse(message = "Simulated demo scenario received; no age assurance was performed")
             IdentityOperation.PROFILE -> {
                 if (!active) fail("Sign in to access the protected profile")
@@ -131,7 +116,7 @@ class StubIdentityOperationService : IdentityOperationService {
     }
 
     override suspend fun reset(): IdentityOperationResponse {
-        users.clear(); currentUser = null; active = false; pendingEmail = null; tokenVersion = 0; lastRefreshToken = "lab-refresh-0"
+        users.clear(); currentUser = null; active = false; tokenVersion = 0; lastRefreshToken = "lab-refresh-0"
         return IdentityOperationResponse(message = "Lab state reset", sessionStatus = "anonymous")
     }
 

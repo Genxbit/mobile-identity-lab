@@ -227,7 +227,9 @@ paths:
     post:
       tags: [Account]
       operationId: verifyEmail
-      summary: Confirm a simulated email change with demo code 123456
+      security: [{bearerAuth: []}]
+      summary: Confirm a pending simulated change once in the requesting session with demo code 123456
+      description: Requires an authenticated account. The account email stays unchanged.
       requestBody: {$ref: '#/components/requestBodies/EmailVerificationRequest'}
       responses:
         '200': {$ref: '#/components/responses/OperationResponse'}
@@ -236,6 +238,7 @@ paths:
     post:
       tags: [Account]
       operationId: changeEmail
+      security: [{bearerAuth: []}]
       summary: Request a simulated email change
       requestBody: {$ref: '#/components/requestBodies/EmailChangeRequest'}
       responses:
@@ -411,7 +414,7 @@ components:
             properties:
               code: {type: [string, 'null']}
     EmailChangeRequest:
-      required: false
+      required: true
       content:
         application/json:
           schema:
