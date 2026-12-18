@@ -78,7 +78,9 @@
     <string name="choose_a_passkey_saved_for_this_app">Choose a passkey saved for this app. No email is needed.</string>
     <string name="no_passkey_available_for_this_app">No passkey is available for this app on the selected credential provider.</string>
     <string name="passkey_provider_unavailable">The credential provider could not complete this passkey request.</string>
-    <string name="passkeys_use_credential_manager_and_server_verification">Passkeys use your device’s secure sign-in through Android Credential Manager. The server verifies each registration.</string>
+    <string name="passkey_setup_description">Passkeys use your device’s secure sign-in. The server verifies each registration.</string>
+    <string name="passkey_domain_required">Configure a public RP domain to enable passkeys.</string>
+    <string name="domain_setup_required">Domain setup required</string>
     <string name="create_test_account">Create test account</string>
     <string name="datastore">DataStore</string>
     <string name="demo_account">Demo account</string>

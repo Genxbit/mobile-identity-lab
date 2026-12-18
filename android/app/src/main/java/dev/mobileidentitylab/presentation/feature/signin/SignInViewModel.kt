@@ -59,6 +59,7 @@ internal class SignInViewModel(
     fun startProviderSignIn(activity: Activity) {
         val method = uiState.value.method
         if (method == AuthenticationMethod.EMAIL_PASSWORD) return
+        if (method == AuthenticationMethod.PASSKEY && !uiState.value.passkeyConfigured) return
 
         runAction(SignInAction.ProviderSignIn) {
             if (method == AuthenticationMethod.OIDC_PKCE) {

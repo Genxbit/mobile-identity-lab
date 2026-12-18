@@ -6,6 +6,7 @@ import dev.mobileidentitylab.data.remote.dto.SessionResponse
 import dev.mobileidentitylab.domain.auth.FacebookCredentialProvider
 import dev.mobileidentitylab.domain.auth.GoogleCredentialProvider
 import dev.mobileidentitylab.domain.auth.PasskeyAuthenticator
+import dev.mobileidentitylab.BuildConfig
 import dev.mobileidentitylab.domain.model.AuthenticationMethod
 import dev.mobileidentitylab.domain.model.TokenStorageMode
 import dev.mobileidentitylab.domain.repository.AuthenticationRepository
@@ -112,6 +113,14 @@ class SignInViewModelTest {
         assertNull(viewModel.uiState.value.loadingAction)
         assertEquals("register", operation)
         assertEquals("email_verification_required", sessions.state.value.status)
+    }
+
+    @Test
+    fun `restored passkey route only starts sign-in when the RP is configured`() = runTest {
+        val passkey = SignInViewModel(signIn, AuthenticationMethod.PASSKEY)
+        passkey.startProviderSignIn(Activity())
+        val expected = if (BuildConfig.PASSKEY_CONFIGURED) SignInAction.ProviderSignIn else null
+        assertEquals(expected, passkey.uiState.value.loadingAction)
     }
 
     @Test

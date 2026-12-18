@@ -41,7 +41,7 @@ import dev.mobileidentitylab.presentation.feature.signin.SignInUiState
 internal fun ProviderSignIn(state: SignInUiState, busy: Boolean, onSignIn: () -> Unit) {
     val method = state.method
     val configured = when (method) {
-        AuthenticationMethod.PASSKEY -> true
+        AuthenticationMethod.PASSKEY -> state.passkeyConfigured
         AuthenticationMethod.GOOGLE -> state.googleConfigured
         AuthenticationMethod.FACEBOOK -> state.facebookConfigured
         AuthenticationMethod.OIDC_PKCE -> state.oidcConfigured
@@ -49,7 +49,7 @@ internal fun ProviderSignIn(state: SignInUiState, busy: Boolean, onSignIn: () ->
     }
     val browserSignIn = method == AuthenticationMethod.OIDC_PKCE
     val description = when (method) {
-        AuthenticationMethod.PASSKEY -> R.string.choose_a_passkey_saved_for_this_app
+        AuthenticationMethod.PASSKEY -> if (configured) R.string.choose_a_passkey_saved_for_this_app else R.string.passkey_domain_required
         AuthenticationMethod.OIDC_PKCE -> if (configured) R.string.oidc_browser_flow_ready else R.string.oidc_setup_required
         else -> R.string.provider_sign_in_configuration_required
     }

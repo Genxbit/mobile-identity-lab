@@ -47,9 +47,11 @@ private fun PasskeySetupContent(
 ) {
     JourneyDetail(
         R.drawable.ic_method_key, R.string.set_up_a_passkey,
-        R.string.passkeys_use_credential_manager_and_server_verification, modifier,
+        R.string.passkey_setup_description, modifier,
     ) {
-        if (state.registered) {
+        if (!state.passkeyConfigured) {
+            CenterNote(stringResource(R.string.passkey_domain_required), R.drawable.ic_passkey_domain)
+        } else if (state.registered) {
             InfoBanner(stringResource(R.string.passkey_created_you_can_now_try_signing_in), R.drawable.ic_demo_shield, positive = true)
             DemoButton(stringResource(R.string.try_passkey_sign_in), !state.registering && !state.signedIn, onPasskeySignIn)
             if (state.signedIn) CenterNote(stringResource(R.string.sign_out_of_your_current_demo_session_to_try_this_passkey))

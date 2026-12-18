@@ -310,7 +310,7 @@ keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugke
 
 ##### 2. Configure Android
 
-Build with `-PpasskeyRpId=<RP-domain>`, using the same domain as step 1. Gradle sets the app's `asset_statements` manifest resource to reference `https://<RP-domain>/.well-known/assetlinks.json`. Append this property to the Android install command above and reinstall the app.
+Build with `-PpasskeyRpId=<RP-domain>`, using the same domain as step 1. Until you replace the default `passkeys.example.test`, Android shows the domain requirement in Explore and disables Passkey in the sign-in chooser. Gradle sets the app's `asset_statements` manifest resource to reference `https://<RP-domain>/.well-known/assetlinks.json`. Append this property to the Android install command above and reinstall the app.
 
 ##### 3. Configure Ktor
 

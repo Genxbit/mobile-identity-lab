@@ -49,10 +49,13 @@ android {
         buildConfigField("String", "OIDC_CLIENT_ID", "\"$oidcClientId\"")
         buildConfigField("String", "OIDC_REDIRECT_URI", "\"$oidcRedirectUri\"")
         manifestPlaceholders["appAuthRedirectScheme"] = oidcRedirectUri.substringBefore(":")
-        val passkeyRpId = providers.gradleProperty("passkeyRpId").getOrElse("passkeys.example.test")
+        val placeholderRpId = "passkeys.example.test"
+        val passkeyRpId = providers.gradleProperty("passkeyRpId").orNull
+            ?.trim()?.lowercase()?.ifBlank { null } ?: placeholderRpId
         require(passkeyRpId.matches(Regex("^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$"))) {
             "Passkey RP ID must be a DNS domain; set -PpasskeyRpId=<domain>"
         }
+        buildConfigField("boolean", "PASSKEY_CONFIGURED", (passkeyRpId != placeholderRpId).toString())
         resValue("string", "asset_statements", "[{\"include\":\"https://$passkeyRpId/.well-known/assetlinks.json\"}]")
     }
 

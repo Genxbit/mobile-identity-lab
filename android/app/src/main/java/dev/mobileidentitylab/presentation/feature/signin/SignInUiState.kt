@@ -10,6 +10,7 @@ internal data class SignInUiState(
     val method: AuthenticationMethod = AuthenticationMethod.EMAIL_PASSWORD,
     val email: String = "",
     val showRequiredFields: Boolean = false,
+    val passkeyConfigured: Boolean = BuildConfig.PASSKEY_CONFIGURED,
     val oidcConfigured: Boolean = BuildConfig.OIDC_ISSUER.isNotBlank() && BuildConfig.OIDC_CLIENT_ID.isNotBlank(),
     val googleConfigured: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
     val facebookConfigured: Boolean = BuildConfig.FACEBOOK_APP_ID.isNotBlank() &&

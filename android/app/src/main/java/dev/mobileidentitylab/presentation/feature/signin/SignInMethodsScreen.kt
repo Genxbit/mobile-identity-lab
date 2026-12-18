@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.mobileidentitylab.BuildConfig
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.domain.model.AuthenticationMethod
 import dev.mobileidentitylab.presentation.components.DemoButton
@@ -43,11 +45,12 @@ internal fun SignInMethodsScreen(
     chrome: DestinationChrome,
     onSignIn: (AuthenticationMethod) -> Unit,
 ) {
-    var method by rememberSaveable { mutableStateOf(AuthenticationMethod.EMAIL_PASSWORD) }
+    var selection by rememberSaveable { mutableStateOf(AuthenticationMethod.EMAIL_PASSWORD) }
+    val method = selection.takeIf { it.availableInChooser } ?: AuthenticationMethod.EMAIL_PASSWORD
     AppScaffold(chrome) { modifier ->
         SignInMethodsContent(
             selectedMethod = method,
-            onSelectMethod = { method = it },
+            onSelectMethod = { selection = it },
             onContinue = { onSignIn(method) },
             modifier = modifier,
         )
@@ -86,6 +89,7 @@ private fun SignInMethodsContent(
                 MethodChoice(
                     method = method,
                     selected = method == selectedMethod,
+                    enabled = method.availableInChooser,
                     onClick = { onSelectMethod(method) },
                 )
             }
@@ -105,7 +109,7 @@ private fun SignInMethodsScreenPreview() = IdentityLabTheme {
 }
 
 @Composable
-private fun MethodChoice(method: AuthenticationMethod, selected: Boolean, onClick: () -> Unit) {
+private fun MethodChoice(method: AuthenticationMethod, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val label = when (method) {
         AuthenticationMethod.EMAIL_PASSWORD -> stringResource(R.string.email)
         AuthenticationMethod.PASSKEY -> stringResource(R.string.passkey)
@@ -114,13 +118,17 @@ private fun MethodChoice(method: AuthenticationMethod, selected: Boolean, onClic
         AuthenticationMethod.OIDC_PKCE -> stringResource(R.string.oidc)
     }
     ListItem(
-        modifier = Modifier.clip(MaterialTheme.shapes.large).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        modifier = Modifier.clip(MaterialTheme.shapes.large)
+            .alpha(if (enabled) 1f else 0.55f)
+            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         headlineContent = { Text(label, style = MaterialTheme.typography.titleMedium) },
-        supportingContent = if (method == AuthenticationMethod.OIDC_PKCE) {
-            { Text(stringResource(R.string.not_configured)) }
-        } else null,
+        supportingContent = when {
+            !enabled -> ({ Text(stringResource(R.string.domain_setup_required)) })
+            method == AuthenticationMethod.OIDC_PKCE -> ({ Text(stringResource(R.string.not_configured)) })
+            else -> null
+        },
         leadingContent = { Icon(painterResource(method.icon()), contentDescription = null) },
-        trailingContent = { RadioButton(selected = selected, onClick = null) },
+        trailingContent = { RadioButton(selected = selected, enabled = enabled, onClick = null) },
         colors = ListItemDefaults.colors(
             leadingIconColor = MaterialTheme.colorScheme.onSurface,
             containerColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
@@ -128,6 +136,9 @@ private fun MethodChoice(method: AuthenticationMethod, selected: Boolean, onClic
         ),
     )
 }
+
+private val AuthenticationMethod.availableInChooser: Boolean
+    get() = this != AuthenticationMethod.PASSKEY || BuildConfig.PASSKEY_CONFIGURED
 
 private fun AuthenticationMethod.icon() = when (this) {
     AuthenticationMethod.EMAIL_PASSWORD -> R.drawable.ic_method_mail
