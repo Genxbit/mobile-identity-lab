@@ -15,24 +15,6 @@ struct DeveloperToolsView: View {
                     Button("Configure backend", systemImage: "gearshape") { backendSettings = true }
                 }
 
-                Section("Feature status") {
-                    if model.capabilities.isEmpty {
-                        Text("Feature status unavailable").foregroundStyle(.secondary)
-                    }
-                    ForEach(model.capabilities.keys.sorted(), id: \.self) { feature in
-                        LabeledContent(feature.replacingOccurrences(of: "_", with: " ").capitalized,
-                                       value: model.capabilities[feature, default: "unknown"].replacingOccurrences(of: "-", with: " "))
-                    }
-                    Button("Refresh feature status") { Task { await model.loadCapabilities() } }
-                }
-
-                Section("Sanitized event log") {
-                    if model.eventLog.isEmpty { Text("Actions appear here. No credentials or codes are recorded.").foregroundStyle(.secondary) }
-                    ForEach(Array(model.eventLog.enumerated()), id: \.offset) { _, event in
-                        Label(event, systemImage: "checkmark.circle").font(.subheadline)
-                    }
-                }
-
                 Section("Development") {
                     Button("Reset lab data", role: .destructive) { confirmReset = true }
                         .disabled(!model.labControlsAvailable || model.busy != nil)

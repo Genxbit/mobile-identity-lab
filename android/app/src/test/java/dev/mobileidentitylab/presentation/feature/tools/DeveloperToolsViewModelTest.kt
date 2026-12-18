@@ -1,6 +1,7 @@
 package dev.mobileidentitylab.presentation.feature.tools
 
 import androidx.lifecycle.viewModelScope
+import dev.mobileidentitylab.domain.model.BackendConnectionStatus
 import dev.mobileidentitylab.domain.repository.DeveloperToolsRepository
 import dev.mobileidentitylab.domain.session.LabGeneration
 import kotlinx.coroutines.CompletableDeferred
@@ -15,7 +16,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -28,35 +28,35 @@ class DeveloperToolsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `switching backends hides cached capabilities and disregards a late response`() = runTest {
+    fun `switching backends hides cached health results and disregards a late response`() = runTest {
         val lab = LabGeneration()
         val repository = TestDeveloperToolsRepository()
         val viewModel = DeveloperToolsViewModel(repository, lab)
         try {
-            val oldFeatures = mapOf("old-feature" to "enabled")
-            repository.response.complete(oldFeatures)
-            viewModel.loadCapabilities()
+            val oldStatus = BackendConnectionStatus.Available(200)
+            repository.response.complete(oldStatus)
+            viewModel.checkBackend()
             runCurrent()
-            assertEquals(oldFeatures, viewModel.uiState.value.features)
+            assertEquals(oldStatus, viewModel.uiState.value.backendStatus)
 
-            val oldRequest = CompletableDeferred<Map<String, String>>()
+            val oldRequest = CompletableDeferred<BackendConnectionStatus>()
             repository.response = oldRequest
-            viewModel.loadCapabilities()
+            viewModel.checkBackend()
             runCurrent()
 
             repository.backendUrl = "https://new.example.test"
             lab.advance()
             runCurrent()
-            assertTrue(viewModel.uiState.value.features.isEmpty())
+            assertNull(viewModel.uiState.value.backendStatus)
 
-            val newFeatures = mapOf("new-feature" to "enabled")
-            repository.response = CompletableDeferred(newFeatures)
-            viewModel.loadCapabilities()
+            val newStatus = BackendConnectionStatus.Available(200, labControlsEnabled = true)
+            repository.response = CompletableDeferred<BackendConnectionStatus>(newStatus)
+            viewModel.checkBackend()
             runCurrent()
-            oldRequest.complete(mapOf("stale-feature" to "enabled"))
+            oldRequest.complete(BackendConnectionStatus.Unavailable("stale"))
             runCurrent()
 
-            assertEquals(newFeatures, viewModel.uiState.value.features)
+            assertEquals(newStatus, viewModel.uiState.value.backendStatus)
             assertNull(viewModel.uiState.value.error)
         } finally {
             viewModel.viewModelScope.cancel()
@@ -65,10 +65,9 @@ class DeveloperToolsViewModelTest {
 
     private class TestDeveloperToolsRepository : DeveloperToolsRepository {
         override var backendUrl = "https://old.example.test"
-        var response = CompletableDeferred<Map<String, String>>()
+        var response = CompletableDeferred<BackendConnectionStatus>()
 
-        override suspend fun getCapabilities() = response.await()
-        override suspend fun checkBackendConnection() = error("Unexpected health check")
+        override suspend fun checkBackendConnection() = response.await()
         override fun prepareBackend(baseUrl: String) = error("Unexpected backend switch")
         override suspend fun expireSession() = error("Unexpected expiry")
         override suspend fun revokeSession() = error("Unexpected revocation")

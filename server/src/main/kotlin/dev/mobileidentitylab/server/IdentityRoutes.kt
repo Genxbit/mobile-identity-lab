@@ -106,26 +106,8 @@ fun Route.identityRoutes(
         respondIdentity { call.respond(emailIdentityService.confirmEmailChange(call.bearerToken(), call.receive())) }
     }
 
-    IdentityOperation.entries
-        .filterNot { it in EXPLICITLY_ROUTED_ACTIONS }
-        .forEach { action ->
-            if (action.method == "GET") {
-                get(action.path) { routeSimulatedAction(simulatedService, action, labControlsEnabled) }
-            } else {
-                post(action.path) { routeSimulatedAction(simulatedService, action, labControlsEnabled) }
-            }
-        }
-}
-
-private suspend fun RoutingContext.routeSimulatedAction(
-    service: IdentityOperationService,
-    action: IdentityOperation,
-    labControlsEnabled: Boolean,
-) {
-    if (action in LAB_ONLY_ACTIONS && !labControlsEnabled) {
-        call.respond(HttpStatusCode.NotFound, IdentityOperationResponse(message = "Lab controls are disabled"))
-    } else {
-        respondSimulatedAction(service, action)
+    post(IdentityOperation.AGE_ASSURANCE_SCENARIO.path) {
+        respondSimulatedAction(simulatedService, IdentityOperation.AGE_ASSURANCE_SCENARIO)
     }
 }
 
@@ -153,8 +135,7 @@ private suspend fun RoutingContext.respondSimulatedAction(
     action: IdentityOperation,
 ) {
     try {
-        val request = if (action in NO_BODY_ACTIONS) IdentityOperationRequest()
-        else call.receive<IdentityOperationRequest>()
+        val request = call.receive<IdentityOperationRequest>()
         call.respond(service.execute(action, request))
     } catch (error: IdentityOperationRequestException) {
         call.respond(HttpStatusCode.BadRequest, IdentityOperationResponse(message = error.message ?: "Invalid identity operation request"))
@@ -163,25 +144,3 @@ private suspend fun RoutingContext.respondSimulatedAction(
 
 private fun ApplicationCall.bearerToken(): String? =
     request.headers["Authorization"]?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")
-
-private val EXPLICITLY_ROUTED_ACTIONS = setOf(
-    IdentityOperation.EMAIL_CHANGE,
-    IdentityOperation.EMAIL_VERIFY,
-    IdentityOperation.REGISTER,
-    IdentityOperation.LOGIN,
-    IdentityOperation.PASSKEY_REGISTRATION_OPTIONS,
-    IdentityOperation.PASSKEY_REGISTRATION_VERIFY,
-    IdentityOperation.PASSKEY_AUTHENTICATION_OPTIONS,
-    IdentityOperation.PASSKEY_AUTHENTICATION_VERIFY,
-    IdentityOperation.SESSION,
-    IdentityOperation.REFRESH,
-    IdentityOperation.LOGOUT,
-    IdentityOperation.PROFILE,
-    IdentityOperation.RESET,
-    IdentityOperation.EXPIRE_SESSION,
-    IdentityOperation.REVOKE_SESSION,
-)
-
-private val LAB_ONLY_ACTIONS = setOf(IdentityOperation.CAPABILITIES)
-
-private val NO_BODY_ACTIONS = setOf(IdentityOperation.SESSION, IdentityOperation.CAPABILITIES, IdentityOperation.PROFILE)

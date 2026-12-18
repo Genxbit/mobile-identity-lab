@@ -11,7 +11,6 @@ import dev.mobileidentitylab.presentation.feature.identity.IdentityOperation
 import dev.mobileidentitylab.presentation.feature.identity.IdentityViewModel
 import dev.mobileidentitylab.presentation.feature.tools.components.BackendConnectionPanel
 import dev.mobileidentitylab.presentation.feature.tools.components.DeveloperPanelLayout
-import dev.mobileidentitylab.presentation.feature.tools.components.FeatureStatusPanel
 import dev.mobileidentitylab.presentation.feature.tools.components.ResetDemoPanel
 import dev.mobileidentitylab.presentation.navigation.AppScaffold
 import dev.mobileidentitylab.presentation.navigation.DestinationChrome
@@ -27,8 +26,7 @@ internal fun DeveloperPanelScreen(
     val tools by viewModel.uiState.collectAsStateWithLifecycle()
     val state by identity.uiState.collectAsStateWithLifecycle()
     val busy = when (panel) {
-        DeveloperToolPanel.Backend -> state.isLoading || tools.operation != null
-        DeveloperToolPanel.Capabilities -> tools.operation != null
+        DeveloperToolPanel.Backend -> state.isLoading || tools.checking
         DeveloperToolPanel.Reset -> state.isLoading
     }
 
@@ -43,15 +41,9 @@ internal fun DeveloperPanelScreen(
                         null -> stringResource(R.string.not_checked_yet)
                     },
                     busy = busy,
-                    checking = tools.operation == DeveloperToolsOperation.CheckBackend,
+                    checking = tools.checking,
                     onSave = identity::configureBackendUrl,
                     onCheck = viewModel::checkBackend,
-                )
-                DeveloperToolPanel.Capabilities -> FeatureStatusPanel(
-                    features = tools.features,
-                    busy = busy,
-                    loading = tools.operation == DeveloperToolsOperation.LoadCapabilities,
-                    onRefresh = viewModel::loadCapabilities,
                 )
                 DeveloperToolPanel.Reset -> ResetDemoPanel(
                     busy = busy,
@@ -64,7 +56,7 @@ internal fun DeveloperPanelScreen(
 
     if (panel != DeveloperToolPanel.Reset && tools.error != null) {
         IdentityErrorDialog(message = tools.error, onClose = viewModel::clearError)
-    } else if (panel != DeveloperToolPanel.Capabilities) {
+    } else {
         IdentityErrorDialog(state.operationError, onClose = identity::clearOperationError)
     }
 }

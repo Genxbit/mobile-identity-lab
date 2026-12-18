@@ -124,8 +124,19 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun `unconfigured providers cannot launch from restored routes`() = runTest {
+        for (method in listOf(AuthenticationMethod.GOOGLE, AuthenticationMethod.FACEBOOK, AuthenticationMethod.OIDC_PKCE)) {
+            val provider = SignInViewModel(signIn, method, configured = false)
+            provider.startProviderSignIn(Activity())
+            assertNull(provider.uiState.value.loadingAction)
+            advanceUntilIdle()
+            assertNull(provider.uiState.value.pendingOidcNonce)
+        }
+    }
+
+    @Test
     fun `OIDC uses provider loading for both nonce request and sign-in completion`() = runTest {
-        val oidc = SignInViewModel(signIn, AuthenticationMethod.OIDC_PKCE)
+        val oidc = SignInViewModel(signIn, AuthenticationMethod.OIDC_PKCE, configured = true)
 
         oidc.startProviderSignIn(Activity())
         assertEquals(SignInAction.ProviderSignIn, oidc.uiState.value.loadingAction)

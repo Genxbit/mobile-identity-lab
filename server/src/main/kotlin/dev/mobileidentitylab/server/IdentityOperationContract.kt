@@ -1,17 +1,17 @@
 package dev.mobileidentitylab.server
 
 /** Platform-neutral actions exposed by the lab API. Each action is a simulated contract. */
-enum class IdentityOperation(val path: String, val method: String = "POST") {
+enum class IdentityOperation(val path: String) {
     REGISTER("/api/v1/auth/register"), LOGIN("/api/v1/auth/login"),
     PASSKEY_REGISTRATION_OPTIONS("/api/v1/passkeys/registration/options"),
     PASSKEY_REGISTRATION_VERIFY("/api/v1/passkeys/registration/verify"),
     PASSKEY_AUTHENTICATION_OPTIONS("/api/v1/passkeys/authentication/options"),
     PASSKEY_AUTHENTICATION_VERIFY("/api/v1/passkeys/authentication/verify"),
-    SESSION("/api/v1/session", "GET"), REFRESH("/api/v1/session/refresh"), LOGOUT("/api/v1/session/logout"),
+    SESSION("/api/v1/session"), REFRESH("/api/v1/session/refresh"), LOGOUT("/api/v1/session/logout"),
     EXPIRE_SESSION("/api/v1/lab/session/expire"), REVOKE_SESSION("/api/v1/lab/session/revoke"),
     EMAIL_VERIFY("/api/v1/email/verify"), EMAIL_CHANGE("/api/v1/email/change"),
-    AGE_ASSURANCE_SCENARIO("/api/v1/age-assurance/simulate"), PROFILE("/api/v1/profile", "GET"),
-    CAPABILITIES("/api/v1/lab/capabilities", "GET"), RESET("/api/v1/lab/reset");
+    AGE_ASSURANCE_SCENARIO("/api/v1/age-assurance/simulate"), PROFILE("/api/v1/profile"),
+    RESET("/api/v1/lab/reset");
 }
 
 /** Flexible input for the learning skeleton. Endpoints are typed by action and documented in OpenAPI. */
@@ -33,7 +33,6 @@ data class IdentityOperationResponse(
     val expiresInSeconds: Long? = null,
     val demoCode: String? = null,
     val profile: Map<String, String>? = null,
-    val capabilities: Map<String, String> = emptyMap(),
 )
 
 interface IdentityOperationService {
@@ -90,26 +89,6 @@ class StubIdentityOperationService : IdentityOperationService {
             IdentityOperation.PROFILE -> {
                 if (!active) fail("Sign in to access the protected profile")
                 IdentityOperationResponse(message = "Simulated protected profile returned", authenticated = true, userId = currentUser, sessionStatus = "authenticated", profile = mapOf("email" to (currentUser ?: ""), "displayName" to "Lab Test User"))
-            }
-            IdentityOperation.CAPABILITIES -> {
-                val implemented = setOf(
-                    "register", "login", "session", "refresh", "logout", "email_verify", "email_change", "profile",
-                    "passkey_registration_options", "passkey_registration_verify",
-                    "passkey_authentication_options", "passkey_authentication_verify",
-                )
-                IdentityOperationResponse(
-                    message = "Current lab feature capabilities",
-                    capabilities = IdentityOperation.entries.associate { action ->
-                        action.name.lowercase() to if (action.name.lowercase() in implemented) "implemented" else "stubbed"
-                    } + mapOf(
-                        "passkeys" to "implemented",
-                        "mfa" to "implemented",
-                        "account_recovery" to "implemented",
-                        "google_sign_in" to "configuration-required",
-                        "facebook_login" to "configuration-required",
-                        "oidc_pkce" to "configuration-required",
-                    ),
-                )
             }
             IdentityOperation.RESET -> reset()
         }

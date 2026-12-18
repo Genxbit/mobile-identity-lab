@@ -1,6 +1,6 @@
 package dev.mobileidentitylab.data.remote.dto
 
-data class HealthResponse(val status: String = "unknown")
+data class HealthResponse(val status: String = "unknown", val labControlsEnabled: Boolean = false)
 
 data class CredentialsRequest(
     val email: String,
@@ -80,10 +80,4 @@ data class ProfileResponse(
     val simulated: Boolean = true,
     val message: String = "",
     val profile: Map<String, String> = emptyMap(),
-)
-
-data class CapabilitiesResponse(
-    val simulated: Boolean = true,
-    val message: String = "",
-    val capabilities: Map<String, String> = emptyMap(),
 )

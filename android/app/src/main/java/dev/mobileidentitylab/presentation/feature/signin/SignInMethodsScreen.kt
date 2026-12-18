@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.mobileidentitylab.BuildConfig
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.domain.model.AuthenticationMethod
 import dev.mobileidentitylab.presentation.components.DemoButton
@@ -46,7 +45,7 @@ internal fun SignInMethodsScreen(
     onSignIn: (AuthenticationMethod) -> Unit,
 ) {
     var selection by rememberSaveable { mutableStateOf(AuthenticationMethod.EMAIL_PASSWORD) }
-    val method = selection.takeIf { it.availableInChooser } ?: AuthenticationMethod.EMAIL_PASSWORD
+    val method = selection.takeIf { it.configured } ?: AuthenticationMethod.EMAIL_PASSWORD
     AppScaffold(chrome) { modifier ->
         SignInMethodsContent(
             selectedMethod = method,
@@ -89,7 +88,7 @@ private fun SignInMethodsContent(
                 MethodChoice(
                     method = method,
                     selected = method == selectedMethod,
-                    enabled = method.availableInChooser,
+                    enabled = method.configured,
                     onClick = { onSelectMethod(method) },
                 )
             }
@@ -123,8 +122,8 @@ private fun MethodChoice(method: AuthenticationMethod, selected: Boolean, enable
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         headlineContent = { Text(label, style = MaterialTheme.typography.titleMedium) },
         supportingContent = when {
-            !enabled -> ({ Text(stringResource(R.string.domain_setup_required)) })
-            method == AuthenticationMethod.OIDC_PKCE -> ({ Text(stringResource(R.string.not_configured)) })
+            !enabled && method == AuthenticationMethod.PASSKEY -> ({ Text(stringResource(R.string.domain_setup_required)) })
+            !enabled -> ({ Text(stringResource(R.string.not_configured)) })
             else -> null
         },
         leadingContent = { Icon(painterResource(method.icon()), contentDescription = null) },
@@ -136,9 +135,6 @@ private fun MethodChoice(method: AuthenticationMethod, selected: Boolean, enable
         ),
     )
 }
-
-private val AuthenticationMethod.availableInChooser: Boolean
-    get() = this != AuthenticationMethod.PASSKEY || BuildConfig.PASSKEY_CONFIGURED
 
 private fun AuthenticationMethod.icon() = when (this) {
     AuthenticationMethod.EMAIL_PASSWORD -> R.drawable.ic_method_mail

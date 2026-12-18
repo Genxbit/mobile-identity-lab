@@ -4,7 +4,9 @@ import Foundation
 struct DeveloperToolsRepository {
     let client: IdentityClient
 
-    func capabilities() async throws -> OperationResponse { try await client.request(.get, path: "api/v1/lab/capabilities") }
+    func labControlsEnabled() async throws -> Bool {
+        try await client.checkHealth().labControlsEnabled == true
+    }
 
     func expireSession(token: String) async throws -> OperationResponse {
         try await client.request(.post, path: "api/v1/lab/session/expire", body: Data("{}".utf8), token: token)

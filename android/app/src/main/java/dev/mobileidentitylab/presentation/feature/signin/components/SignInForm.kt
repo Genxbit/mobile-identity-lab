@@ -40,13 +40,8 @@ import dev.mobileidentitylab.presentation.feature.signin.SignInUiState
 @Composable
 internal fun ProviderSignIn(state: SignInUiState, busy: Boolean, onSignIn: () -> Unit) {
     val method = state.method
-    val configured = when (method) {
-        AuthenticationMethod.PASSKEY -> state.passkeyConfigured
-        AuthenticationMethod.GOOGLE -> state.googleConfigured
-        AuthenticationMethod.FACEBOOK -> state.facebookConfigured
-        AuthenticationMethod.OIDC_PKCE -> state.oidcConfigured
-        AuthenticationMethod.EMAIL_PASSWORD -> return
-    }
+    if (method == AuthenticationMethod.EMAIL_PASSWORD) return
+    val configured = state.configured
     val browserSignIn = method == AuthenticationMethod.OIDC_PKCE
     val description = when (method) {
         AuthenticationMethod.PASSKEY -> if (configured) R.string.choose_a_passkey_saved_for_this_app else R.string.passkey_domain_required

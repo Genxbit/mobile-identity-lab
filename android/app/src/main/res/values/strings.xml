@@ -21,7 +21,6 @@
     <string name="age_assurance_simulation_intro">Try a sample scenario to see where age assurance can fit in an identity flow.</string>
     <string name="age_assurance_simulation_disclaimer">Simulated input only. No age is verified, no provider account is linked, and access does not change.</string>
     <string name="lab_reset_action">Lab reset</string>
-    <string name="feature_status_value">%1$s · %2$s</string>
     <string name="demo_only_code">Demo-only code: %1$s</string>
     <string name="continue_with_method">Continue with %1$s</string>
     <string name="signed_in">Signed in</string>
@@ -101,7 +100,6 @@
     <string name="external_sign_in">External sign-in</string>
     <string name="facebook">Facebook</string>
     <string name="facebook_login">Facebook Login</string>
-    <string name="feature_status">Feature status</string>
     <string name="finish_the_demo_verification_step_to_open_your_profile">Finish the demo verification step to open your profile.</string>
     <string name="google">Google</string>
     <string name="google_sign_in">Google Sign-In</string>
@@ -127,7 +125,6 @@
     <string name="protected_profile">Protected profile</string>
     <string name="reactive">Reactive</string>
     <string name="recover_access">Recover access</string>
-    <string name="refresh_feature_status">Refresh feature status</string>
     <string name="refresh_session">Refresh session</string>
     <string name="refresh_strategy">Refresh strategy</string>
     <string name="request_email_change">Request email change</string>

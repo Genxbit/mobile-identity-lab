@@ -161,7 +161,7 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 - **Refresh:** manual is the default. Reactive refresh retries one protected-profile request after HTTP 401. Proactive refresh is best-effort while the app is open; it pauses in background and checks session status when the app returns.
 - **MFA:** open **Explore → Protect an account** with a verified test account. Setup starts automatically. Tap **Copy setup key** and paste it into a time-based entry in a trusted authenticator on the same iPhone. The pasteboard item stays local to the device and expires after one minute. From Simulator, use **Show QR code for another device** and scan it with a phone. Keep both private and use a test-only authenticator with cloud sync off. Confirm with the six-digit code within three minutes. **Get a new setup key** replaces the pending key. When an account requires MFA, sign-in pauses for the code before issuing a session.
 - **Recovery and email change:** local development codes appear in the app. Recovery changes the test password and revokes sessions. These codes do not prove mailbox access.
-- **Development controls:** expire/revoke/reset are disabled unless Ktor has both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true`. Keep these controls on a trusted local network and use disposable accounts.
+- **Development controls:** expire/revoke/reset are disabled unless Ktor has both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true`. Restart Ktor after updating so `/health` reports `labControlsEnabled`. The apps treat a missing flag as disabled. Keep these controls on a trusted local network and use disposable accounts.
 
 ### Optional sign-in setup
 

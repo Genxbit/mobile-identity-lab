@@ -113,9 +113,20 @@ struct IdentityClientTests {
             (Data("{}".utf8), HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!)
         }
         let model = IdentityViewModel(client: offline, store: MemoryStore())
-        await model.loadCapabilities()
+        await model.checkLabControls()
         #expect(!model.labControlsAvailable)
         #expect(model.errorMessage == nil)
+    }
+
+    @Test func healthRequiresExplicitOptInForLabControls() async {
+        for enabled in [true, false] {
+            let model = model { request in
+                #expect(request.url?.path == "/health")
+                return (200, enabled ? #"{"status":"ok","labControlsEnabled":true}"# : #"{"status":"ok"}"#)
+            }
+            await model.checkLabControls()
+            #expect(model.labControlsAvailable == enabled)
+        }
     }
 
     @Test func backendChangeDiscardsLateRefresh() async {

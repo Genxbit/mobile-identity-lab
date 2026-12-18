@@ -20,7 +20,6 @@ internal data class DeveloperPanelRoute(val panel: DeveloperToolPanel) : AppDest
 @Serializable
 internal enum class DeveloperToolPanel(val titleRes: Int) {
     Backend(R.string.backend_connection),
-    Capabilities(R.string.feature_status),
     Reset(R.string.reset_demo),
 }
 

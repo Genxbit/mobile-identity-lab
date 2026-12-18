@@ -13,11 +13,10 @@ class DeveloperToolsRepositoryImpl @Inject constructor(private val apiProvider: 
     override suspend fun checkBackendConnection(): BackendConnectionStatus {
         val response = apiProvider.services().backendTools.getHealth()
         val health = response.requireBody()
-        return if (health.status == "ok") BackendConnectionStatus.Available(response.code())
+        return if (health.status == "ok") BackendConnectionStatus.Available(response.code(), health.labControlsEnabled)
         else BackendConnectionStatus.Unavailable("Backend reported status: ${health.status}")
     }
 
-    override suspend fun getCapabilities() = apiProvider.services().backendTools.getCapabilities().requireBody().capabilities
     override suspend fun expireSession() = apiProvider.services().backendTools.expireSession().requireBody()
     override suspend fun revokeSession() = apiProvider.services().backendTools.revokeSession().requireBody()
     override suspend fun resetLab() = apiProvider.services().backendTools.resetLab().requireBody()

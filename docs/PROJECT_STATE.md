@@ -6,7 +6,7 @@
 
 ## Phase 2 delivered
 
-- Android Compose identity interface with backend URL configuration, authentication methods, session and account controls, and feature status.
+- Android Compose identity interface with backend URL configuration, authentication methods, and session and account controls.
 - Retrofit endpoints grouped by API family and five Android repository contracts for authentication, session, account, profile, and developer tools. Multi-step authentication flows use focused use cases.
 - Hilt dependency injection, OkHttp networking, Timber logging, StateFlow UI state, focused Google/Facebook credential-provider interfaces, passkey/session/token-storage interfaces, and an AppAuth OIDC browser flow.
 - Ktor endpoint coverage for email/password, provider sign-in, sessions and refresh, MFA, recovery, email changes/verification, simulated age-assurance scenario, protected profile, and development controls. Phase 6 replaced the simulated passkey endpoints with the WebAuthn service.
@@ -29,7 +29,7 @@
 
 ## Phase 3 delivered
 
-**Demo-oriented Android UI.** The interface has Home, Explore, and Session destinations; guided sign-in and demo verification; protected profile reveal; and dedicated Explore flows for passkeys, MFA, recovery, email, and Age Signals. Session experiments are grouped under the active session. Developer tools are limited to backend connection, feature status, and demo reset. Screen copy is in Android resources, colors use the shared Material theme, and screen content has Compose previews. Phase 3 did not add real authentication or change backend contracts. See the [implementation roadmap](ROADMAP.md).
+**Demo-oriented Android UI.** The interface has Home, Explore, and Session destinations; guided sign-in and demo verification; protected profile reveal; and dedicated Explore flows for passkeys, MFA, recovery, email, and Age Signals. Session experiments are grouped under the active session. Developer tools are limited to backend connection and demo reset. Screen copy is in Android resources, colors use the shared Material theme, and screen content has Compose previews. Phase 3 did not add real authentication or change backend contracts. See the [implementation roadmap](ROADMAP.md).
 
 See the [design reference](design/phase-3-android/README.md).
 
@@ -53,7 +53,7 @@ The [SwiftUI client setup and journey](../README.md#ios) covers local HTTPS, ema
 
 ## Phase 11 delivered
 
-The iOS client now has native Home, Explore and Session tabs. Explore includes TOTP setup, password recovery, email change and simulated age scenarios. Home handles MFA challenges. Developer tools show backend feature status and sanitized activity. Session includes in-memory or Keychain storage, manual/reactive/proactive refresh, rotation choice, clear-local versus server logout and capability-gated development controls. Provider and passkey actions remain deferred. The simulator build and all 15 iOS tests passed on iPhone 17 Simulator with local Ktor, including recovery, refresh rotation, a protected-profile request and logout. Physical-device, VoiceOver and authenticator enrollment checks remain pending.
+The iOS client now has native Home, Explore and Session tabs. Explore includes TOTP setup, password recovery, email change and simulated age scenarios. Home handles MFA challenges. Developer tools provide backend configuration and lab reset. Session includes in-memory or Keychain storage, manual/reactive/proactive refresh, rotation choice, clear-local versus server logout and development controls gated by the backend health response. Provider and passkey actions remain deferred. The simulator build and all 15 iOS tests passed on iPhone 17 Simulator with local Ktor, including recovery, refresh rotation, a protected-profile request and logout. Physical-device, VoiceOver and authenticator enrollment checks remain pending.
 
 ## Phase 12 delivered
 

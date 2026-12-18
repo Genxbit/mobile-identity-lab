@@ -70,6 +70,8 @@ class RepositoriesTest {
         server.enqueue(MockResponse().setBody("""{"status":"ok"}"""))
         assertEquals(BackendConnectionStatus.Available(200), developerToolsRepository.checkBackendConnection())
         assertEquals("/health", server.takeRequest().path)
+        server.enqueue(MockResponse().setBody("""{"status":"ok","labControlsEnabled":true}"""))
+        assertEquals(BackendConnectionStatus.Available(200, labControlsEnabled = true), developerToolsRepository.checkBackendConnection())
     }
 
     @Test fun `login parses the local identity response and posts the typed request`() = runBlocking {

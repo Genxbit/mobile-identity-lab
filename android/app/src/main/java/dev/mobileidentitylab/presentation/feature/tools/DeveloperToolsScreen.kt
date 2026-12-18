@@ -33,7 +33,6 @@ private fun DeveloperToolsMenu(
     DemoPageLayout(modifier) {
         JourneyHeading(stringResource(R.string.developer_tools))
         DestinationCard(stringResource(R.string.backend_connection), R.drawable.ic_demo_code) { onOpenPanel(DeveloperToolPanel.Backend) }
-        DestinationCard(stringResource(R.string.feature_status), R.drawable.ic_demo_settings) { onOpenPanel(DeveloperToolPanel.Capabilities) }
         DestinationCard(stringResource(R.string.reset_demo), R.drawable.ic_demo_refresh) { onOpenPanel(DeveloperToolPanel.Reset) }
     }
 }

@@ -22,6 +22,22 @@ import java.time.ZoneId
 
 class IdentityOperationContractTest {
     @Test
+    fun `health reports the lab switch and the retired status endpoint stays absent`() {
+        for (enabled in listOf(false, true)) testApplication {
+            application { module(labControlsEnabled = enabled) }
+            val health = client.get("/health")
+            assertEquals(HttpStatusCode.OK, health.status)
+            assertTrue(health.bodyAsText().contains("\"labControlsEnabled\":$enabled"))
+            assertEquals(HttpStatusCode.NotFound, client.get("/api/v1/lab/capabilities").status)
+            if (!enabled) {
+                for (path in listOf("session/expire", "session/revoke", "reset")) {
+                    assertEquals(HttpStatusCode.NotFound, client.post("/api/v1/lab/$path").status)
+                }
+            }
+        }
+    }
+
+    @Test
     fun `email change requires the requesting session and changes the login after confirmation`() = testApplication {
         application { module(emailIdentityService = InMemoryEmailIdentityService(exposeVerificationCode = true)) }
         suspend fun post(path: String, token: String?, body: String) = client.post("/api/v1/$path") {

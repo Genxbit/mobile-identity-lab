@@ -35,9 +35,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status]
+                required: [status, labControlsEnabled]
                 properties:
                   status: { type: string, const: ok }
+                  labControlsEnabled:
+                    type: boolean
+                    description: True only when both development flags enable the lab routes.
   /api/v1/auth/register:
     post:
       tags: [Authentication]
@@ -293,15 +296,6 @@ paths:
         '200': {$ref: '#/components/responses/OperationResponse'}
         default: {$ref: '#/components/responses/IdentityApiResult'}
         '404': {description: Lab controls are disabled}
-  /api/v1/lab/capabilities:
-    get:
-      tags: [Lab controls]
-      operationId: getLabCapabilities
-      summary: List feature implementation statuses (development only)
-      responses:
-        '200': {$ref: '#/components/responses/CapabilitiesResponse'}
-        default: {$ref: '#/components/responses/IdentityApiResult'}
-        '404': {description: Lab controls are disabled}
   /api/v1/lab/reset:
     post:
       tags: [Lab controls]
@@ -487,11 +481,6 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ProfileResponse'}
-    CapabilitiesResponse:
-      description: Simulated endpoint result; fields are demonstration data only.
-      content:
-        application/json:
-          schema: {$ref: '#/components/schemas/CapabilitiesResponse'}
   schemas:
     IdentityApiResult:
       type: object
@@ -563,9 +552,3 @@ components:
         - type: object
           properties:
             profile: {type: [object, 'null'], additionalProperties: {type: string}}
-    CapabilitiesResponse:
-      allOf:
-        - {$ref: '#/components/schemas/IdentityApiResult'}
-        - type: object
-          properties:
-            capabilities: {type: object, additionalProperties: {type: string}}

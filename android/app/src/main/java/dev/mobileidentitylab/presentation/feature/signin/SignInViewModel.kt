@@ -26,13 +26,14 @@ import kotlinx.coroutines.launch
 internal class SignInViewModel(
     private val signIn: SignInUseCase,
     method: AuthenticationMethod = AuthenticationMethod.EMAIL_PASSWORD,
+    configured: Boolean = method.configured,
 ) : ViewModel() {
     @Inject constructor(
         signIn: SignInUseCase,
         savedStateHandle: SavedStateHandle,
     ) : this(signIn, savedStateHandle.toRoute<SignInRoute>().method)
 
-    private val mutableUiState = MutableStateFlow(SignInUiState(method = method))
+    private val mutableUiState = MutableStateFlow(SignInUiState(method = method, configured = configured))
     val uiState = mutableUiState.asStateFlow()
 
     fun editEmail(email: String) {
@@ -59,7 +60,7 @@ internal class SignInViewModel(
     fun startProviderSignIn(activity: Activity) {
         val method = uiState.value.method
         if (method == AuthenticationMethod.EMAIL_PASSWORD) return
-        if (method == AuthenticationMethod.PASSKEY && !uiState.value.passkeyConfigured) return
+        if (!uiState.value.configured) return
 
         runAction(SignInAction.ProviderSignIn) {
             if (method == AuthenticationMethod.OIDC_PKCE) {

@@ -22,7 +22,6 @@ struct OperationResponse: Decodable {
     let secret: String?
     let provisioningUri: String?
     let mfaEnabled: Bool?
-    let capabilities: [String: String]?
 }
 
 struct PasskeyOptionsResponse: Decodable {

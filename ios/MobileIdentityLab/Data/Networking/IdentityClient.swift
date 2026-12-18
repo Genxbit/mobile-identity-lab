@@ -58,9 +58,15 @@ final class IdentityClient {
         return try JSONDecoder().decode(Response.self, from: data)
     }
 
-    func checkHealth() async throws {
-        struct Health: Decodable { let status: String }
+    struct Health: Decodable {
+        let status: String
+        let labControlsEnabled: Bool?
+    }
+
+    @discardableResult
+    func checkHealth() async throws -> Health {
         let health: Health = try await request(.get, path: "health")
         guard health.status == "ok" else { throw APIError.invalidResponse }
+        return health
     }
 }

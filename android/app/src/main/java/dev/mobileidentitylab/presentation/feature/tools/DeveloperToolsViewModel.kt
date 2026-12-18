@@ -8,7 +8,6 @@ import dev.mobileidentitylab.domain.model.BackendConnectionStatus
 import dev.mobileidentitylab.domain.repository.DeveloperToolsRepository
 import dev.mobileidentitylab.domain.session.LabGeneration
 import dev.mobileidentitylab.presentation.components.UiText
-import dev.mobileidentitylab.presentation.components.toOperationError
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,48 +27,31 @@ internal class DeveloperToolsViewModel @Inject constructor(
         result.takeIf { it.generation == generation } ?: DeveloperToolsUiState(generation = generation)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, state.value)
 
-    fun checkBackend() = submit(DeveloperToolsOperation.CheckBackend) { generation ->
-        val url = repository.backendUrl
-        val status = try {
-            repository.checkBackendConnection()
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (_: Exception) {
-            BackendConnectionStatus.Unavailable("Backend check failed")
-        }
-        update(generation) {
-            val error = if (status is BackendConnectionStatus.Unavailable) {
-                UiText.Resource(R.string.couldn_t_reach_the_demo_backend)
-            } else null
-            it.copy(checkedUrl = url, backendStatus = status, error = error)
-        }
-    }
-
-    fun loadCapabilities() = submit(DeveloperToolsOperation.LoadCapabilities) { generation ->
-        val features = repository.getCapabilities()
-        update(generation) { it.copy(features = features) }
-    }
-
-    fun clearError() = update(lab.state.value) { it.copy(error = null) }
-
-    private fun submit(operation: DeveloperToolsOperation, request: suspend (Long) -> Unit) {
+    fun checkBackend() {
         val generation = lab.state.value
         val current = state.value.takeIf { it.generation == generation } ?: DeveloperToolsUiState(generation = generation)
-        if (current.operation != null) return
-        state.value = current.copy(operation = operation, error = null)
+        if (current.checking) return
+        val url = repository.backendUrl
+        state.value = current.copy(checking = true, error = null)
         viewModelScope.launch {
             if (generation != lab.state.value) return@launch
-            try {
-                request(generation)
+            val status = try {
+                repository.checkBackendConnection()
             } catch (cancellation: CancellationException) {
                 throw cancellation
-            } catch (error: Exception) {
-                update(generation) { it.copy(error = error.toOperationError()) }
-            } finally {
-                update(generation) { it.copy(operation = null) }
+            } catch (_: Exception) {
+                BackendConnectionStatus.Unavailable("Backend check failed")
+            }
+            update(generation) {
+                val error = if (status is BackendConnectionStatus.Unavailable) {
+                    UiText.Resource(R.string.couldn_t_reach_the_demo_backend)
+                } else null
+                it.copy(checkedUrl = url, backendStatus = status, error = error, checking = false)
             }
         }
     }
+
+    fun clearError() = update(lab.state.value) { it.copy(error = null) }
 
     private inline fun update(generation: Long, transform: (DeveloperToolsUiState) -> DeveloperToolsUiState) {
         state.update { if (it.generation == generation && lab.state.value == generation) transform(it) else it }

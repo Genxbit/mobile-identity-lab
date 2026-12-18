@@ -34,9 +34,7 @@ final class IdentityViewModel {
     var mfaChallengeId: String?
     private(set) var mfaEnabled = false
     private(set) var mfaSetup: AuthenticatorSetup?
-    var capabilities: [String: String] = [:]
     var labControlsAvailable = false
-    var eventLog: [String] = []
     var rotateRefreshToken = true
     var refreshStrategy: RefreshStrategy = .manual
     private var proactiveTask: Task<Void, Never>?
@@ -70,7 +68,6 @@ final class IdentityViewModel {
         await perform(.restore) {
             try await restoreSession()
             restored = true
-            record("Session restored")
             if state == .verification {
                 demoCode = try await auth.verify(token: session.tokens().access, code: nil)
             }
@@ -119,7 +116,6 @@ final class IdentityViewModel {
             methodChooserPresented = false
             accountEmail = email
             mfaChallengeId = id
-            record("Authenticator challenge required")
             return
         }
         try finishSignIn(response, email: email)
@@ -134,7 +130,6 @@ final class IdentityViewModel {
                 ? try await auth.register(email: address, password: password)
                 : try await auth.login(email: address, password: password)
             try acceptSignIn(response, email: address)
-            record(register ? "Test account created" : "Email sign-in completed")
         }
     }
 
@@ -143,20 +138,18 @@ final class IdentityViewModel {
             guard state == .signedOut, passkeyConfigured else { throw PasskeyAuthenticatorError.invalidOptions }
             let response = try await passkeys.authenticate()
             try acceptSignIn(response, email: nil)
-            record("Passkey sign-in completed")
         }
     }
 
-    func signInWithGoogle() async { await signInWithProvider(.googleSignIn, name: "Google") { try await federatedSignIn.signInWithGoogle() } }
-    func signInWithFacebook() async { await signInWithProvider(.facebookSignIn, name: "Facebook") { try await federatedSignIn.signInWithFacebook() } }
-    func signInWithOIDC() async { await signInWithProvider(.oidcSignIn, name: "OIDC") { try await federatedSignIn.signInWithOIDC() } }
+    func signInWithGoogle() async { await signInWithProvider(.googleSignIn) { try await federatedSignIn.signInWithGoogle() } }
+    func signInWithFacebook() async { await signInWithProvider(.facebookSignIn) { try await federatedSignIn.signInWithFacebook() } }
+    func signInWithOIDC() async { await signInWithProvider(.oidcSignIn) { try await federatedSignIn.signInWithOIDC() } }
 
-    private func signInWithProvider(_ action: Action, name: String, operation: () async throws -> SessionResponse) async {
+    private func signInWithProvider(_ action: Action, operation: () async throws -> SessionResponse) async {
         await perform(action) {
             guard state == .signedOut else { return }
             let response = try await operation()
             try acceptSignIn(response, email: nil)
-            record("\(name) sign-in completed")
         }
     }
 
@@ -168,7 +161,6 @@ final class IdentityViewModel {
         await perform(.passkeyRegistration) {
             guard state == .signedIn, passkeyConfigured else { throw PasskeyAuthenticatorError.invalidOptions }
             try await passkeys.register(token: session.tokens().access)
-            record("Passkey registered")
         }
     }
 
@@ -177,7 +169,6 @@ final class IdentityViewModel {
             demoCode = try await auth.verify(token: session.tokens().access, code: code)
             if code != nil {
                 try await restoreSession()
-                record("Email verified")
             }
         }
     }
@@ -189,9 +180,7 @@ final class IdentityViewModel {
             } catch APIError.http(401) where refreshStrategy == .reactive {
                 try await refreshSession()
                 profile = try await profiles.profile(session.tokens().access)
-                record("Session refreshed after profile request")
             }
-            record("Protected profile opened")
         }
     }
 
@@ -201,7 +190,6 @@ final class IdentityViewModel {
         accountEmail = session.email ?? accountEmail
         refreshedAt = Date()
         scheduleProactiveRefresh()
-        record(rotateRefreshToken ? "Session refreshed with rotation" : "Session refreshed without rotation")
     }
 
     func refresh() async {
@@ -212,10 +200,8 @@ final class IdentityViewModel {
         await perform(.logout) {
             let token = try session.tokens().access
             try clearSession()
-            record("Local credentials cleared")
             do {
                 try await session.repository.logout(token)
-                record("Server session revoked")
             } catch is CancellationError {
                 return
             } catch {
@@ -224,23 +210,14 @@ final class IdentityViewModel {
         }
     }
 
-    func loadCapabilities() async {
-        guard busy == nil else { return }
-        do {
-            let result = try await developerTools.capabilities()
-            labControlsAvailable = true
-            capabilities = result.capabilities ?? [:]
-            record("Feature capabilities loaded")
-        } catch {
-            labControlsAvailable = false
-        }
+    func checkLabControls() async {
+        labControlsAvailable = (try? await developerTools.labControlsEnabled()) == true
     }
 
     func expireSession() async {
         await perform(.lab) {
             _ = try await developerTools.expireSession(token: try session.tokens().access)
             try clearSession(.expired)
-            record("Session expiration requested")
         }
     }
 
@@ -248,7 +225,6 @@ final class IdentityViewModel {
         await perform(.lab) {
             _ = try await developerTools.revokeSession(token: try session.tokens().access)
             try clearSession(.revoked)
-            record("Session revoked by development control")
         }
     }
 
@@ -256,7 +232,6 @@ final class IdentityViewModel {
         await perform(.lab) {
             _ = try await developerTools.reset()
             try clearSession()
-            record("Lab state reset")
         }
     }
 
@@ -272,7 +247,6 @@ final class IdentityViewModel {
             let result = try await mfa.enroll(token: session.tokens().access)
             try Task.checkCancellation()
             mfaSetup = try AuthenticatorSetup(result)
-            record("Authenticator setup started")
         }
     }
 
@@ -283,7 +257,6 @@ final class IdentityViewModel {
             guard !result.simulated, result.mfaEnabled == true else { throw APIError.invalidResponse }
             mfaSetup = nil
             mfaEnabled = true
-            record("Authenticator MFA enabled")
         }
     }
 
@@ -292,7 +265,6 @@ final class IdentityViewModel {
             guard let mfaChallengeId else { throw APIError.invalidResponse }
             let response = try await mfa.verify(challengeId: mfaChallengeId, code: code)
             try finishSignIn(response, email: accountEmail)
-            record("Authenticator challenge completed")
         }
     }
 
@@ -300,7 +272,6 @@ final class IdentityViewModel {
         var code: String?
         await perform(.recovery) {
             code = try await accounts.startRecovery(email).demoCode
-            record("Password recovery requested")
         }
         return code
     }
@@ -310,7 +281,6 @@ final class IdentityViewModel {
         await perform(.recovery) {
             _ = try await accounts.completeRecovery(email: email, code: code, password: password)
             submitted = true
-            record("Password recovery completion submitted")
             if mfaChallengeId != nil { reset() }
             if state != .signedOut { try await restoreSession() }
         }
@@ -324,7 +294,6 @@ final class IdentityViewModel {
             let result = try await accounts.requestEmailChange(address, token: session.tokens().access)
             guard !result.simulated, let demo = result.demoCode else { throw APIError.invalidResponse }
             code = demo
-            record("Email change requested")
         }
         return code
     }
@@ -337,7 +306,6 @@ final class IdentityViewModel {
             accountEmail = session.email
             profile = nil
             confirmed = true
-            record("Email change confirmed")
         }
         return confirmed
     }
@@ -345,20 +313,17 @@ final class IdentityViewModel {
     func testAgeScenario(_ scenario: String) async {
         await perform(.lab) {
             _ = try await accounts.ageScenario(scenario)
-            record("Age assurance scenario sent (simulated)")
         }
     }
 
     func clearLocalCredentials() async {
         await perform(.logout) {
             try clearSession()
-            record("Local credentials cleared; server session unchanged")
         }
     }
 
     func storage(_ mode: SwitchingTokenStore.Mode) {
         tokenStore?.mode = mode
-        record("Token storage changed")
     }
 
     func refreshTimer(isActive: Bool) {
@@ -382,11 +347,6 @@ final class IdentityViewModel {
                 await self.refresh()
             }
         }
-    }
-
-    private func record(_ event: String) {
-        eventLog.insert(event, at: 0)
-        eventLog = Array(eventLog.prefix(30))
     }
 
     private func clearSession(_ notice: SessionNotice? = nil) throws {

@@ -21,13 +21,13 @@
 | Email verification | Ten-minute, one-time in-memory state transition with a five-attempt limit; code is disclosed to the same app session and does not prove mailbox access | Real email delivery later |
 | Email change | Implemented with stable account IDs, unique emails, and session-bound development codes | Real email delivery deferred |
 | Age assurance | Simulated user-selected scenario; API acknowledges it without an age decision or access change | Select a provider before real integration; document its consent, signal semantics, data requirements, and retention |
-| Lab reset/expire/revoke/capabilities | Email session reset/expire/revoke controls work in memory; disabled unless explicitly enabled | Remains development-only |
+| Lab reset/expire/revoke | Email session reset/expire/revoke controls work in memory; disabled unless explicitly enabled | Remains development-only |
 
 ## iOS client
 
 | Phase | Current status | Scope and dependencies |
 | --- | --- | --- |
 | 10 — Email and profile | Implemented and tested on Simulator | SwiftUI, local HTTPS, verification, pending MFA handling, Keychain restore and refresh scoped to the backend |
-| 11 — Explore and Session | Implemented; simulator build and local Ktor journey tested | SwiftUI Home/Explore/Session, server TOTP enrollment and challenge, password recovery, email change and simulated age scenario, in-memory or Keychain tokens, manual/reactive/proactive refresh, rotation, capabilities and development controls |
+| 11 — Explore and Session | Implemented; simulator build and local Ktor journey tested | SwiftUI Home/Explore/Session, server TOTP enrollment and challenge, password recovery, email change and simulated age scenario, in-memory or Keychain tokens, manual/reactive/proactive refresh, rotation and development controls |
 | 12 — Passkeys | Implemented; public association/device validation pending | AuthenticationServices, Associated Domains/AASA, and Ktor's separate exact iOS origin |
 | 13 — Federated sign-in | Implemented; provider setup and live validation pending | iOS Google, Facebook and external OIDC with PKCE; see README iOS provider configuration |

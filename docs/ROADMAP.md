@@ -14,7 +14,7 @@ Phases 2–8 established the learning surface, demo UI, local identity/session f
 - Reshape the technical control screen into clear, guided identity journeys that are easy to demonstrate and understand.
 - Use approachable labels, concise explanations, and visible next steps for sign-in, sessions, MFA, account recovery, email changes, and age assurance.
 - Keep protocol and implementation details available in optional expandable sections so the lab remains useful for hands-on learning.
-- Present simulated outcomes and feature status clearly; never imply that a stub performs real authentication or verification.
+- Present simulated outcomes clearly; never imply that a stub performs real authentication or verification.
 - Keep the existing backend contracts and simulated behavior unchanged in this phase.
 - Delivered Home, Explore, and Session destinations with guided sign-in, protected profile, session states, and expandable session experiments.
 - Added screen-level Compose previews, split route/screen/page/component responsibilities, centralized screen copy in Android resources, and applied a shared Material theme.
@@ -86,9 +86,9 @@ Across Phases 10–13, reuse the [Android journeys and artwork](design/phase-3-a
 
 - Complete Home, Explore and Session. Add TOTP enrollment, confirmation and challenge verification for every sign-in method, plus password recovery. Clearly label simulated code delivery and age assurance.
 - Offer in-memory or Keychain storage, manual refresh, one reactive retry after a profile 401, proactive refresh while running and a rotation toggle. Keep session experiments together and distinguish clearing local credentials from server logout.
-- Add feature status, a sanitized event log and development-only expiration, revocation and reset when enabled by Ktor. Test challenge expiry, recovery, rotation, concurrent refresh attempts and disabled controls.
+- Add development-only expiration, revocation and reset when enabled by Ktor. Test challenge expiry, recovery, rotation, concurrent refresh attempts and disabled controls.
 
-**Status: Implemented and design-aligned.** Home now leads to a sign-in method chooser; Explore presents five focused journeys; Session has signed-out/active/expired states and keeps experiments under a collapsed section. Developer tools hold backend settings, feature status, activity and reset. The screen hierarchy and artwork follow the Android mockups while using SwiftUI navigation and SF Symbols. Simulator visual review, build and all 15 iOS tests passed, including the local Ktor journey. Physical iPhone, VoiceOver and authenticator-app checks remain follow-up validation.
+**Status: Implemented and design-aligned.** Home now leads to a sign-in method chooser; Explore presents five focused journeys; Session has signed-out/active/expired states and keeps experiments under a collapsed section. Developer tools hold backend settings and reset. The screen hierarchy and artwork follow the Android mockups while using SwiftUI navigation and SF Symbols. Simulator visual review, build and all 15 iOS tests passed, including the local Ktor journey. Physical iPhone, VoiceOver and authenticator-app checks remain follow-up validation.
 
 ## Phase 12 — Native iOS passkeys
 

@@ -3,6 +3,7 @@ package dev.mobileidentitylab.presentation.feature.session
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.mobileidentitylab.domain.model.BackendConnectionStatus
 import dev.mobileidentitylab.domain.model.TokenStorageMode
 import dev.mobileidentitylab.domain.repository.DeveloperToolsRepository
 import dev.mobileidentitylab.domain.session.TokenStorage
@@ -30,8 +31,7 @@ internal class SessionViewModel @Inject constructor(
         val backend = tools.backendUrl
         mutableUiState.update { it.copy(labControlsAvailable = null) }
         val available = try {
-            tools.getCapabilities()
-            true
+            (tools.checkBackendConnection() as? BackendConnectionStatus.Available)?.labControlsEnabled == true
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (_: Exception) {

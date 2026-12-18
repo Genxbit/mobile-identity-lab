@@ -75,25 +75,6 @@ internal fun BackendConnectionPanel(
 }
 
 @Composable
-internal fun FeatureStatusPanel(
-    features: Map<String, String>,
-    busy: Boolean,
-    loading: Boolean,
-    onRefresh: () -> Unit,
-) {
-    DemoButton(stringResource(R.string.refresh_feature_status), !busy, onRefresh, loading)
-    features.forEach { (feature, status) ->
-        Text(
-            stringResource(
-                R.string.feature_status_value,
-                feature.replace('_', ' ').replaceFirstChar(Char::uppercase),
-                status.replace('-', ' '),
-            ),
-        )
-    }
-}
-
-@Composable
 internal fun ResetDemoPanel(busy: Boolean, loading: Boolean, onReset: () -> Unit) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     Text(stringResource(R.string.clear_demo_accounts_and_sessions_on_the_local_backend))

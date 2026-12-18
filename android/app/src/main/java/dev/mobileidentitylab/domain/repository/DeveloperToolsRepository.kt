@@ -7,7 +7,6 @@ interface DeveloperToolsRepository {
     suspend fun checkBackendConnection(): BackendConnectionStatus
     val backendUrl: String
     fun prepareBackend(baseUrl: String): PreparedBackend
-    suspend fun getCapabilities(): Map<String, String>
     suspend fun expireSession(): OperationResponse
     suspend fun revokeSession(): OperationResponse
     suspend fun resetLab(): OperationResponse

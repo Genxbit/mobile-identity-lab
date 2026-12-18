@@ -125,10 +125,10 @@ class AppNavigationTest {
         val navigation = AppNavigator(controller)
         navigation.open(
             checkNotNull(controller.currentBackStackEntry),
-            DeveloperPanelRoute(DeveloperToolPanel.Capabilities),
+            DeveloperPanelRoute(DeveloperToolPanel.Backend),
         )
         assertEquals(
-            DeveloperToolPanel.Capabilities,
+            DeveloperToolPanel.Backend,
             controller.currentBackStackEntry?.toRoute<DeveloperPanelRoute>()?.panel,
         )
     }

@@ -51,7 +51,6 @@ interface ProfileApi {
 
 interface BackendToolsApi {
     @GET("health") suspend fun getHealth(): Response<HealthResponse>
-    @GET("api/v1/lab/capabilities") suspend fun getCapabilities(): Response<CapabilitiesResponse>
     @POST("api/v1/lab/session/expire") suspend fun expireSession(): Response<OperationResponse>
     @POST("api/v1/lab/session/revoke") suspend fun revokeSession(): Response<OperationResponse>
     @POST("api/v1/lab/reset") suspend fun resetLab(): Response<OperationResponse>

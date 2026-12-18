@@ -40,7 +40,7 @@ struct IdentityRoot: View {
                 }
             }
         }
-        .task { await model.restore(); await model.loadCapabilities() }
+        .task { await model.restore(); await model.checkLabControls() }
         .onChange(of: model.refreshStrategy, initial: true) {
             model.refreshTimer(isActive: scenePhase == .active)
         }

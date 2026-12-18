@@ -1,13 +1,14 @@
 package dev.mobileidentitylab.server
 
-import io.ktor.http.ContentType
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.server.response.respondText
+import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.serialization.gson.gson
+
+private data class HealthResponse(val labControlsEnabled: Boolean, val status: String = "ok")
 
 fun Application.module(
     service: IdentityOperationService = StubIdentityOperationService(),
@@ -18,7 +19,7 @@ fun Application.module(
 ) {
     install(ContentNegotiation) { gson() }
     routing {
-        get("/health") { call.respondText("""{"status":"ok"}""", ContentType.Application.Json) }
+        get("/health") { call.respond(HealthResponse(labControlsEnabled)) }
         identityRoutes(service, emailIdentityService, passkeyService, federatedIdentityService, labControlsEnabled)
     }
 }
