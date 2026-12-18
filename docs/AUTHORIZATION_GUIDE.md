@@ -1,6 +1,6 @@
 # Authorization flows at a glance
 
-Short guide to the Android, iOS and Ktor flows. Each section shows the shared server exchange once, followed by small client examples. Snippets omit routine UI and error handling; types match the app repositories. Never log passwords, tokens, authorization codes, passkey assertions, or MFA/recovery codes.
+This guide covers the Android, iOS and Ktor exchanges and shows where each app coordinates them. Client examples omit setup, UI, and routine error handling. Never log passwords, tokens, authorization codes, passkey assertions, or MFA/recovery codes.
 
 ## Email and password
 
@@ -22,26 +22,22 @@ sequenceDiagram
 ### Android
 
 ```kotlin
-val created: SessionResponse = authenticationRepository.register(
-    CredentialsRequest(email, password)
-)
-val verified: OperationResponse = accountRepository.verifyEmail(
-    EmailVerificationRequest(created.demoCode)
-)
-val session: SessionResponse = authenticationRepository.login(
-    CredentialsRequest(email, password)
-)
+signIn.authenticateEmail(EmailAuthAction.Register, email, password)
+// After the learner enters the development code:
+verifyEmail.verify(code)
 ```
+
+`SignInUseCase` also handles sign-in with `EmailAuthAction.SignIn`. Its repository builds the REST request, and the session manager publishes token-free session state. The typed sign-in flow shows email or MFA verification as needed. On success it removes the auth graph from the back stack and opens Signed In.
 
 ### iOS
 
 ```swift
-let created: SessionResponse = try await auth.register(email: email, password: password)
-guard let token = created.accessToken else { throw APIError.invalidResponse }
-let code = try await auth.verify(token: token, code: nil) // development-only code
-_ = try await auth.verify(token: token, code: code)
-let session: SessionResponse = try await auth.login(email: email, password: password)
+await model.signIn(email: email, password: password, register: true)
+// After the learner enters the development code:
+await model.verify(code)
 ```
+
+The view model uses the restricted session's access token for verification, then reloads session state to reflect the server's verification result.
 
 ## Sessions and token storage
 
@@ -51,47 +47,31 @@ Refresh returns a new access token and, when rotation is enabled, a new refresh 
 sequenceDiagram
     participant A as Mobile app
     participant S as Ktor
-    A->>S: POST /api/v1/session/refresh (refresh token)
-    S->>S: Validate and rotate refresh token
-    S-->>A: SessionResponse with new token pair
+    A->>S: POST /api/v1/session/refresh (refresh token, rotation preference)
+    S->>S: Validate refresh token and rotate if requested
+    S-->>A: SessionResponse with current token pair
     A->>A: Replace locally stored token pair
 ```
 
 ### Android
 
 ```kotlin
-val refresh = checkNotNull(tokenStorage.refreshToken())
-val response: SessionResponse = sessionRepository.refreshSession(
-    RefreshSessionRequest(refreshToken = refresh)
-)
-sessionManager.acceptSession(response, tokenStorage.selectedMode())
+sessionRepository.restoreSession(rotate = rotateRefreshToken)
+// On a later refresh:
+val refreshed: SessionSnapshot = sessionRepository.refreshSession(rotate = rotateRefreshToken)
 ```
 
-Storage choices are memory, plain Preferences DataStore, or AES-GCM DataStore encryption with an Android Keystore key. Keystore protects stored bytes, not a compromised running app.
+The session repository serializes restoration, refresh, and sign-out. It reads stored credentials and updates the token-free snapshot through the session manager. `ProactiveSessionRefresh` owns the timer and supplies the expected expiry so a scheduled refresh can skip a newer or cleared session. Sign-out requests server revocation and clears local credentials even if the request fails.
 
-```kotlin
-val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-cipher.init(Cipher.ENCRYPT_MODE, key()) // key() reads/creates an Android Keystore key
-val encrypted = cipher.doFinal(tokenPair.toByteArray(Charsets.UTF_8))
-```
-
-See [AndroidTokenStorage.kt](../android/app/src/main/java/dev/mobileidentitylab/data/session/AndroidTokenStorage.kt) for IV handling and persistence.
+Storage choices are memory, plain Preferences DataStore, or AES-GCM DataStore encryption with an Android Keystore key. See [AndroidTokenStorage.kt](../android/app/src/main/java/dev/mobileidentitylab/data/session/AndroidTokenStorage.kt) for at-rest protection and persistence.
 
 ### iOS
 
 ```swift
 let state: SessionState = try await session.refresh(rotate: rotateRefreshToken)
-let tokens: Tokens = try session.tokens()
 ```
 
-The session use case stores the refreshed pair through `KeychainStore`. Keychain items are scoped to the HTTPS backend and use `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`; iOS does not add a separate AES layer.
-
-```swift
-let store = KeychainStore(backend: backend)
-try store.write(tokens) // Security framework Keychain item
-```
-
-See [KeychainStore.swift](../ios/MobileIdentityLab/Data/Storage/KeychainStore.swift). Logout clears the local pair and requests server revocation.
+`SessionUseCase` stores the refreshed pair in the active token store. With Keychain storage, the item is scoped to the HTTPS backend and uses `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. Sign-out clears local credentials first and shows a warning if server revocation cannot be confirmed. See [KeychainStore.swift](../ios/MobileIdentityLab/Data/Storage/KeychainStore.swift).
 
 ## Passkeys
 
@@ -134,17 +114,10 @@ sequenceDiagram
 ### Android
 
 ```kotlin
-val options = authenticationRepository.getPasskeyAuthenticationOptions()
-val assertion = passkeyAuthenticator.get(activity, options.optionsJson) // Credential Manager
-val session: SessionResponse = authenticationRepository.verifyPasskeyAuthentication(
-    PasskeyVerificationRequest(options.ceremonyId, assertion)
-)
-
-val registration = authenticationRepository.getPasskeyRegistrationOptions()
-val attestation = passkeyAuthenticator.create(activity, registration.optionsJson)
-val registered: OperationResponse = authenticationRepository.verifyPasskeyRegistration(
-    PasskeyVerificationRequest(registration.ceremonyId, attestation)
-)
+// Sign-in:
+signIn.signInWithProvider(AuthenticationMethod.PASSKEY, activity)
+// Registration from a verified session:
+registerPasskey(activity)
 ```
 
 The use cases pass server options to Credential Manager and submit its response plus the ceremony ID to Ktor.
@@ -199,11 +172,9 @@ sequenceDiagram
 ### Android
 
 ```kotlin
-val nonce = checkNotNull(authenticationRepository.createGoogleNonce().nonce)
+val nonce = authenticationRepository.createGoogleNonce()
 val idToken = googleCredentialProvider.getIdToken(activity, nonce)
-val session: SessionResponse = authenticationRepository.signInWithGoogle(
-    GoogleSignInRequest(idToken)
-)
+return authenticationRepository.signInWithGoogle(idToken)
 ```
 
 The use case passes the nonce into `GetGoogleIdOption` and posts the returned ID token to `POST /api/v1/providers/google/sign-in`.
@@ -239,9 +210,7 @@ sequenceDiagram
 
 ```kotlin
 val accessToken = facebookCredentialProvider.getAccessToken(activity)
-val session: SessionResponse = authenticationRepository.signInWithFacebook(
-    FacebookSignInRequest(accessToken)
-)
+return authenticationRepository.signInWithFacebook(accessToken)
 ```
 
 The use case obtains an access token from the Meta Login SDK and sends it to the typed Ktor endpoint.
@@ -282,15 +251,10 @@ sequenceDiagram
 ### Android
 
 ```kotlin
-val nonce = checkNotNull(authenticationRepository.createOidcNonce().nonce)
-oidcLauncher.launch(
-    Intent(context, OidcAuthorizationActivity::class.java)
-        .putExtra(OidcAuthorizationActivity.EXTRA_NONCE, nonce)
-)
-// In the activity-result callback, after AppAuth returns an ID token:
-val session: SessionResponse = authenticationRepository.signInWithOidc(
-    OidcSignInRequest(idToken)
-)
+// SignInViewModel requests the nonce before SignInScreen launches AppAuth.
+val nonce = signIn.createOidcNonce()
+// After AppAuth returns an ID token, the ViewModel calls:
+signIn.signInWithOidc(idToken)
 ```
 
 ### iOS
@@ -339,19 +303,11 @@ sequenceDiagram
 ### Android
 
 ```kotlin
-val firstStep: SessionResponse = authenticationRepository.login(
-    CredentialsRequest(email, password)
-)
-val session = if (firstStep.requiresMfa) {
-    accountRepository.verifyMfa(
-        MfaVerificationRequest(checkNotNull(firstStep.challengeId), challengeCode)
-    )
-} else firstStep
-sessionManager.acceptSession(session, tokenStorage.selectedMode())
+// For an MFA challenge after primary sign-in:
+mfa.verifyChallenge(challengeCode)
+// For enrollment from an authenticated session:
 val setup: MfaSetupResponse = accountRepository.enrollMfa()
-val enabled: OperationResponse = accountRepository.confirmMfaEnrollment(
-    MfaEnrollmentConfirmationRequest(enrollmentCode)
-)
+mfa.confirmEnrollment(enrollmentCode)
 ```
 
 The enrollment response contains the one-time setup URI; confirm it with a current code from the authenticator app.
@@ -391,11 +347,12 @@ sequenceDiagram
 #### Android
 
 ```kotlin
-val started: OperationResponse = accountRepository.startAccountRecovery(EmailRequest(email))
-val completed: OperationResponse = accountRepository.completeAccountRecovery(
-    RecoveryCompletionRequest(email, checkNotNull(started.demoCode), newPassword)
-)
+val demoCode: String? = accountRepository.startAccountRecovery(email)
+// After the learner enters the recovery code:
+val message: String = completeAccountRecovery(email, recoveryCode, newPassword)
 ```
+
+The recovery use case checks whether a local session for that account was revoked and clears it when the server confirms the change.
 
 #### iOS
 

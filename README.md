@@ -148,12 +148,6 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 
 `ios/Signing.xcconfig` includes this local file. Select the phone as the Xcode run destination and press **⌘R**. The project’s default bundle identifier is `dev.mobileidentitylab.ios`.
 
-#### Try the iOS journey
-
-Choose **Sign in with email**. Use a fresh address such as `demo@example.test` and a disposable password of 15–128 characters. Tap **Create test account**, enter the displayed code and verify. No email is sent. Open the protected profile, refresh, relaunch to check restoration, then sign out and sign in again.
-
-A pending registration can resume on the same backend while the session and code are valid. Codes expire after ten minutes or five failed attempts. Use a fresh address after expiry. Ktor loses accounts and sessions on restart. Each HTTPS backend has its own Keychain entry. Signing out clears the local session first; if server revocation cannot be confirmed, the app warns that the remote session may still be active.
-
 #### iOS session and account experiments
 
 - **Token storage:** while signed in, choose memory or device-only Keychain under Session → Session experiments. The choice applies to the next session. Quitting discards in-memory credentials. Signing out clears both stores for this backend.
