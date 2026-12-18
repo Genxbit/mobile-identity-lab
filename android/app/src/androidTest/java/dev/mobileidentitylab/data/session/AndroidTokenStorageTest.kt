@@ -2,6 +2,7 @@ package dev.mobileidentitylab.data.session
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.mobileidentitylab.data.remote.BackendOrigin
 import dev.mobileidentitylab.domain.model.TokenStorageMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -15,16 +16,30 @@ import org.junit.runner.RunWith
 class AndroidTokenStorageTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    private fun storageFor(url: String = "https://example.test") =
+        AndroidTokenStorage(context, AndroidKeystoreTokenCipher(), BackendOrigin().apply { configure(url) })
+
+    @Test fun persistedPairIsDiscardedWhenTheBackendChanges() = runBlocking {
+        for (mode in listOf(TokenStorageMode.DATASTORE, TokenStorageMode.KEYSTORE_ENCRYPTED_DATASTORE)) {
+            storageFor().save("access-test", "refresh-test", mode)
+            val restarted = storageFor("https://example.test:8443")
+            assertNull(restarted.restore())
+            assertNull(restarted.accessToken())
+            assertNull(restarted.refreshToken())
+            assertNull(storageFor().restore())
+        }
+    }
+
     @Before fun clearStoredSession() = runBlocking {
-        AndroidTokenStorage(context, AndroidKeystoreTokenCipher()).clear()
+        storageFor().clear()
     }
 
     @Test fun datastorePairSurvivesStorageRecreationAndClearPreservesSelection() = runBlocking {
-        val storage = AndroidTokenStorage(context, AndroidKeystoreTokenCipher())
+        val storage = storageFor()
         storage.selectMode(TokenStorageMode.DATASTORE)
         storage.save("access-test", "refresh-test", TokenStorageMode.DATASTORE)
 
-        val restored = AndroidTokenStorage(context, AndroidKeystoreTokenCipher())
+        val restored = storageFor()
         assertEquals("access-test", restored.restore()?.accessToken)
         assertEquals("refresh-test", restored.refreshToken())
         restored.clear()
@@ -33,19 +48,19 @@ class AndroidTokenStorageTest {
     }
 
     @Test fun inMemoryModeDoesNotRestoreTokensAfterStorageRecreation() = runBlocking {
-        AndroidTokenStorage(context, AndroidKeystoreTokenCipher()).save(
+        storageFor().save(
             "temporary-access", "temporary-refresh", TokenStorageMode.IN_MEMORY,
         )
 
-        assertNull(AndroidTokenStorage(context, AndroidKeystoreTokenCipher()).restore())
+        assertNull(storageFor().restore())
     }
 
     @Test fun keystoreEncryptedPairSurvivesStorageRecreation() = runBlocking {
-        val storage = AndroidTokenStorage(context, AndroidKeystoreTokenCipher())
+        val storage = storageFor()
         storage.selectMode(TokenStorageMode.KEYSTORE_ENCRYPTED_DATASTORE)
         storage.save("access-secret", "refresh-secret", TokenStorageMode.KEYSTORE_ENCRYPTED_DATASTORE)
 
-        val restored = AndroidTokenStorage(context, AndroidKeystoreTokenCipher()).restore()
+        val restored = storageFor().restore()
         assertEquals("access-secret", restored?.accessToken)
         assertEquals("refresh-secret", restored?.refreshToken)
         assertEquals(TokenStorageMode.KEYSTORE_ENCRYPTED_DATASTORE, restored?.mode)

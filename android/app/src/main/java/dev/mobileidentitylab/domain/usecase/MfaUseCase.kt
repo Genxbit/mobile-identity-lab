@@ -18,6 +18,11 @@ internal class MfaUseCase @Inject constructor(
         accounts.confirmMfaEnrollment(code.trim())?.let { sessions.updateMfaStatus(session.userId, it) }
     }
 
+    suspend fun cancelChallenge() {
+        val session = sessions.state.value
+        if (session.requiresMfa || session.status == "mfa_pending") sessions.clear()
+    }
+
     suspend fun verifyChallenge(code: String) {
         val challengeId = sessions.state.value.challengeId?.takeIf { it.isNotBlank() }
             ?: throw MissingMfaChallengeException()

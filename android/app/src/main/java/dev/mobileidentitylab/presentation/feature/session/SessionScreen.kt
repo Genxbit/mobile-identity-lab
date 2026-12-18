@@ -82,7 +82,7 @@ internal fun SessionScreen(
 }
 
 @Composable
-private fun SessionContent(
+internal fun SessionContent(
     session: SessionSnapshot,
     loadingOperation: IdentityOperation?,
     onRefreshSession: () -> Unit,
@@ -134,7 +134,7 @@ private fun SessionContent(
                     session.status == "revoked" -> SessionNotice.Revoked
                     else -> SessionNotice.SignedOut
                 }
-                InactiveSessionCard(notice, busy, onStartDemo, onRefreshSession)
+                InactiveSessionCard(notice, busy, onStartDemo)
             }
         }
     }
@@ -156,17 +156,11 @@ private fun InactiveSessionCard(
     notice: SessionNotice,
     busy: Boolean,
     onStartDemo: () -> Unit,
-    onRefreshSession: () -> Unit,
 ) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(notice.title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(notice.description), style = MaterialTheme.typography.bodyMedium)
-            if (notice == SessionNotice.Expired) {
-                Button(onClick = onRefreshSession, enabled = !busy) {
-                    Text(stringResource(R.string.refresh_session))
-                }
-            }
             val label = stringResource(notice.signInLabel)
             if (notice == SessionNotice.Expired || notice == SessionNotice.Revoked) {
                 OutlinedButton(onClick = onStartDemo, enabled = !busy) { Text(label) }

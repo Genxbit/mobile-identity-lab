@@ -1,6 +1,7 @@
 package dev.mobileidentitylab.data.repository
 
 import dev.mobileidentitylab.data.remote.BackendAuthorizationInterceptor
+import dev.mobileidentitylab.data.remote.BackendOrigin
 import dev.mobileidentitylab.data.remote.IdentityApiProvider
 import dev.mobileidentitylab.data.remote.RetrofitIdentityApiServiceFactory
 import dev.mobileidentitylab.data.remote.dto.SessionResponse
@@ -42,7 +43,7 @@ class RepositoriesTest {
         server.start()
         tokenStorage = TestTokenStorage()
         runBlocking { tokenStorage.save("held-access", "held-refresh", TokenStorageMode.IN_MEMORY) }
-        val authorizationInterceptor = BackendAuthorizationInterceptor(tokenStorage)
+        val authorizationInterceptor = BackendAuthorizationInterceptor(tokenStorage, BackendOrigin())
         val client = OkHttpClient.Builder().addInterceptor(authorizationInterceptor).build()
         val apiProvider = IdentityApiProvider(
             RetrofitIdentityApiServiceFactory(client),

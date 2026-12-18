@@ -8,20 +8,27 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@Singleton
+class BackendOrigin @Inject constructor() {
+    @Volatile var url: HttpUrl? = null
+        private set
+
+    fun configure(url: String) {
+        this.url = url.toHttpUrlOrNull()?.takeIf { it.isHttps }?.resolve("/")
+    }
+}
+
 /** Adds the in-memory bearer token only to HTTPS requests for the configured backend origin. */
 @Singleton
 class BackendAuthorizationInterceptor @Inject constructor(
     private val tokenStorage: TokenStorage,
+    private val origin: BackendOrigin,
 ) : Interceptor {
-    @Volatile private var backendOrigin: HttpUrl? = null
-
-    fun configureBackend(url: String) {
-        backendOrigin = url.toHttpUrlOrNull()?.takeIf { it.isHttps }
-    }
+    fun configureBackend(url: String) = origin.configure(url)
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val backend = backendOrigin
+        val backend = origin.url
         val token = tokenStorage.accessToken()
         val authorizedRequest = if (backend != null &&
             request.url.isHttps &&

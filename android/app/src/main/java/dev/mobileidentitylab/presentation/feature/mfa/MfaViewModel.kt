@@ -69,6 +69,8 @@ internal class MfaViewModel @Inject constructor(
         submit { mfa.verifyChallenge(code) }
     }
 
+    fun cancelChallenge() = submit { mfa.cancelChallenge() }
+
     fun clearError() = operation.update { it.copy(error = null) }
 
     private fun submit(request: suspend () -> Unit) {

@@ -38,7 +38,7 @@ The five repositories cover authentication, session, account, profile, and devel
 
 `ProactiveSessionRefresh` owns the timer in the Activity ViewModel's coroutine scope. It observes the strategy and monotonic expiry deadline, replaces the timer when either changes, and passes the expected deadline to the repository so a superseded timer cannot refresh a newer session. `LoadProtectedProfileUseCase` handles reactive refresh with one retry after a protected-profile HTTP 401. Definitive refresh rejection clears local credentials. Transient transport and server failures retain them.
 
-`SessionManager` publishes session state and delegates credential storage to `TokenStorage`. Storage choices are memory, plain Preferences DataStore, and DataStore encrypted with AES-GCM using an Android Keystore key. The choice applies to the next sign-in. An active session keeps its current mode. Backup rules exclude the token DataStore file from cloud backup and device transfer. Keystore encryption protects persisted bytes at rest.
+`SessionManager` publishes session state and delegates credential storage to `TokenStorage`. Storage choices are memory, plain Preferences DataStore, and DataStore encrypted with AES-GCM using an Android Keystore key. The choice applies to the next sign-in. An active session keeps its current mode. Android saves the HTTPS origin with the token pair and discards saved credentials on restore if the origin is missing or differs from the active backend. Backup rules exclude the token DataStore file from cloud backup and device transfer. Keystore encryption protects persisted bytes at rest.
 
 ### Native credentials
 

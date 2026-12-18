@@ -129,6 +129,28 @@ class AccountVerificationUseCasesTest {
     }
 
     @Test
+    fun `cancelling a rejected challenge allows fresh sign in and preserves a later session`() = runBlocking {
+        sessions.acceptSession(
+            SessionResponse(sessionStatus = "mfa_pending", requiresMfa = true, challengeId = "test-challenge"),
+            TokenStorageMode.IN_MEMORY,
+        )
+        val mfa = MfaUseCase(accounts, sessions, storage)
+        rejectChallenge = true
+        assertTrue(runCatching { mfa.verifyChallenge("111111") }.exceptionOrNull() is ApiResponseException)
+        mfa.cancelChallenge()
+        assertFalse(sessions.state.value.requiresMfa)
+        assertNull(sessions.state.value.challengeId)
+        assertEquals("anonymous", sessions.state.value.status)
+
+        sessions.acceptSession(
+            SessionResponse(authenticated = true, sessionStatus = "authenticated"),
+            TokenStorageMode.IN_MEMORY,
+        )
+        mfa.cancelChallenge()
+        assertTrue(sessions.state.value.authenticated)
+    }
+
+    @Test
     fun `challenge rejection keeps the pending session and success stores the verified pair`() = runBlocking {
         sessions.acceptSession(
             SessionResponse(

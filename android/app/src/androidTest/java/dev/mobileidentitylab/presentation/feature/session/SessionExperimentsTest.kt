@@ -14,6 +14,7 @@ import dev.mobileidentitylab.MainActivity
 import dev.mobileidentitylab.R
 import dev.mobileidentitylab.domain.model.RefreshStrategy
 import dev.mobileidentitylab.domain.model.TokenStorageMode
+import dev.mobileidentitylab.domain.session.SessionSnapshot
 import dev.mobileidentitylab.presentation.feature.session.components.SessionExperiments
 import dev.mobileidentitylab.presentation.theme.IdentityLabTheme
 import java.util.concurrent.atomic.AtomicBoolean
@@ -25,6 +26,35 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SessionExperimentsTest {
+    @Test
+    fun expiredSessionOffersSignInWithoutRefresh() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val started = AtomicBoolean()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContent {
+                    IdentityLabTheme {
+                        SessionContent(
+                            session = SessionSnapshot(status = "expired"),
+                            loadingOperation = null,
+                            onRefreshSession = {},
+                            onLogout = {},
+                            busy = false,
+                            onStartDemo = { started.set(true) },
+                            onOpenProfile = {},
+                        )
+                    }
+                }
+            }
+            click(context.getString(R.string.sign_in_again))
+            instrumentation.waitForIdleSync()
+            assertEquals(true, started.get())
+            val root = checkNotNull(instrumentation.uiAutomation.rootInActiveWindow)
+            assertFalse(descendants(root).any { it.text?.toString() == context.getString(R.string.refresh_session) })
+        }
+    }
+
     @Test
     fun changingRefreshStrategyAndRotationEmitsTheSelectedValues() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

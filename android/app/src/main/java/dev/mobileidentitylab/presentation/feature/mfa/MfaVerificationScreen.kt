@@ -1,5 +1,7 @@
 package dev.mobileidentitylab.presentation.feature.mfa
 
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +37,7 @@ internal fun MfaVerificationScreen(
         busy = state.busy,
         onBack = onLeaveChallenge,
     ) { modifier ->
-        MfaVerificationContent(state, viewModel::verifyChallenge, modifier)
+        MfaVerificationContent(state, viewModel::verifyChallenge, viewModel::cancelChallenge, modifier)
     }
     IdentityErrorDialog(message = state.error, onClose = viewModel::clearError)
 }
@@ -44,6 +46,7 @@ internal fun MfaVerificationScreen(
 private fun MfaVerificationContent(
     state: MfaUiState,
     onVerifyMfa: (String) -> Unit,
+    onRestart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var code by remember { mutableStateOf("") }
@@ -53,6 +56,9 @@ private fun MfaVerificationContent(
         JourneyHeading(stringResource(R.string.verify_it_s_you))
         JourneyBody(stringResource(R.string.enter_authenticator_code_to_continue_sign_in))
         CodeEntry(code, { code = it }, R.string.verify, state.busy, onVerifyMfa, keyboardType = KeyboardType.NumberPassword)
+        TextButton(onClick = onRestart, enabled = !state.busy) {
+            Text(stringResource(R.string.sign_in_again))
+        }
     }
 }
 
@@ -62,5 +68,6 @@ private fun MfaVerificationScreenPreview() = IdentityLabTheme {
     MfaVerificationContent(
         state = MfaUiState(),
         onVerifyMfa = {},
+        onRestart = {},
     )
 }

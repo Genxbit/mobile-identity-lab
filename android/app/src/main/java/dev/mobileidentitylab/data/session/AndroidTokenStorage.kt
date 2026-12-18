@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.mobileidentitylab.data.remote.BackendOrigin
 import dev.mobileidentitylab.domain.model.TokenStorageMode
 import dev.mobileidentitylab.domain.session.StoredTokens
 import dev.mobileidentitylab.domain.session.TokenStorage
@@ -70,6 +71,7 @@ class AndroidKeystoreTokenCipher @Inject constructor() {
 class AndroidTokenStorage @Inject constructor(
     @ApplicationContext context: Context,
     private val cipher: AndroidKeystoreTokenCipher,
+    private val origin: BackendOrigin,
 ) : TokenStorage {
     private val store: DataStore<Preferences> = context.sessionDataStore
     @Volatile private var access: String? = null
@@ -77,6 +79,7 @@ class AndroidTokenStorage @Inject constructor(
     @Volatile private var activeMode: TokenStorageMode? = null
 
     override suspend fun save(accessToken: String?, refreshToken: String?, mode: TokenStorageMode) {
+        val backend = checkNotNull(origin.url).toString()
         val old = access to refresh
         val nextAccess = accessToken ?: old.first
         val nextRefresh = refreshToken ?: old.second
@@ -86,6 +89,7 @@ class AndroidTokenStorage @Inject constructor(
         store.edit { preferences ->
             preferences.remove(TOKEN_PAIR)
             preferences[ACTIVE_MODE] = targetMode.name
+            preferences[BACKEND] = backend
             when (targetMode) {
                 TokenStorageMode.IN_MEMORY -> Unit
                 TokenStorageMode.DATASTORE -> preferences[TOKEN_PAIR] = pair
@@ -100,7 +104,11 @@ class AndroidTokenStorage @Inject constructor(
     }
 
     override suspend fun clear() {
-        store.edit { it.remove(TOKEN_PAIR); it.remove(ACTIVE_MODE) }
+        store.edit {
+            it.remove(TOKEN_PAIR)
+            it.remove(ACTIVE_MODE)
+            it.remove(BACKEND)
+        }
         access = null
         refresh = null
         activeMode = null
@@ -115,6 +123,11 @@ class AndroidTokenStorage @Inject constructor(
     override suspend fun restore(): StoredTokens? {
         val prefs = store.data.first()
         val storedMode = prefs[ACTIVE_MODE] ?: return null
+        // Legacy pairs have no trustworthy origin and require a fresh sign-in.
+        if (prefs[BACKEND] == null || prefs[BACKEND] != origin.url?.toString()) {
+            clear()
+            return null
+        }
         val mode = storedMode.toTokenStorageMode() ?: run {
             clear()
             return null
@@ -154,6 +167,7 @@ class AndroidTokenStorage @Inject constructor(
 
     private companion object {
         val SELECTED_MODE = stringPreferencesKey("selected_mode")
+        val BACKEND = stringPreferencesKey("backend_origin")
         val ACTIVE_MODE = stringPreferencesKey("active_mode")
         val TOKEN_PAIR = stringPreferencesKey("token_pair")
     }
