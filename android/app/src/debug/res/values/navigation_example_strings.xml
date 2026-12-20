@@ -1,5 +1,0 @@
-<resources>
-    <string name="navigation_example_open_item">Open sample item</string>
-    <string name="navigation_example_item">Item %1$s</string>
-    <string name="navigation_example_settings">Settings</string>
-</resources>

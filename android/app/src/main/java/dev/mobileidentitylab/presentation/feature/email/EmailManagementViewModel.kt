@@ -7,7 +7,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.mobileidentitylab.domain.repository.AccountRepository
 import dev.mobileidentitylab.domain.session.SessionManager
 import dev.mobileidentitylab.domain.usecase.VerifyEmailUseCase
-import dev.mobileidentitylab.presentation.components.UiText
 import dev.mobileidentitylab.presentation.components.toOperationError
 import dev.mobileidentitylab.presentation.feature.identity.canOpenProfile
 import dev.mobileidentitylab.presentation.feature.identity.needsEmailVerification

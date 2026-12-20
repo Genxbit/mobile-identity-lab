@@ -36,7 +36,6 @@ android {
         require(facebookClientToken.isEmpty() || facebookClientToken.matches(Regex("[A-Za-z0-9]+"))) { "facebookClientToken has invalid characters" }
         resValue("string", "facebook_app_id", facebookAppId)
         resValue("string", "facebook_client_token", facebookClientToken)
-        resValue("string", "fb_login_protocol_scheme", "fb$facebookAppId")
         buildConfigField("String", "FACEBOOK_APP_ID", "\"$facebookAppId\"")
         buildConfigField("String", "FACEBOOK_CLIENT_TOKEN", "\"$facebookClientToken\"")
         val oidcIssuer = providers.gradleProperty("oidcIssuer").getOrElse("")
