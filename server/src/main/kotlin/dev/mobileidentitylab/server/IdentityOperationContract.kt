@@ -1,127 +1,13 @@
 package dev.mobileidentitylab.server
 
-/** Platform-neutral actions exposed by the lab API. Each action is a simulated contract. */
-enum class IdentityOperation(val path: String) {
-    REGISTER("/api/v1/auth/register"), LOGIN("/api/v1/auth/login"),
-    PASSKEY_REGISTRATION_OPTIONS("/api/v1/passkeys/registration/options"),
-    PASSKEY_REGISTRATION_VERIFY("/api/v1/passkeys/registration/verify"),
-    PASSKEY_AUTHENTICATION_OPTIONS("/api/v1/passkeys/authentication/options"),
-    PASSKEY_AUTHENTICATION_VERIFY("/api/v1/passkeys/authentication/verify"),
-    SESSION("/api/v1/session"), REFRESH("/api/v1/session/refresh"), LOGOUT("/api/v1/session/logout"),
-    EXPIRE_SESSION("/api/v1/lab/session/expire"), REVOKE_SESSION("/api/v1/lab/session/revoke"),
-    EMAIL_VERIFY("/api/v1/email/verify"), EMAIL_CHANGE("/api/v1/email/change"),
-    AGE_ASSURANCE_SCENARIO("/api/v1/age-assurance/simulate"), PROFILE("/api/v1/profile"),
-    RESET("/api/v1/lab/reset");
-}
-
-/** Flexible input for the learning skeleton. Endpoints are typed by action and documented in OpenAPI. */
-data class IdentityOperationRequest(
-    val email: String? = null,
-    val password: String? = null,
-    val rotateRefreshToken: Boolean? = null,
-    val scenario: String? = null,
-)
+data class AgeAssuranceScenarioRequest(val scenario: String? = null)
 
 data class IdentityOperationResponse(
     val simulated: Boolean = true,
     val message: String,
     val authenticated: Boolean = false,
-    val userId: String? = null,
     val sessionStatus: String = "anonymous",
-    val accessToken: String? = null,
-    val refreshToken: String? = null,
-    val expiresInSeconds: Long? = null,
-    val demoCode: String? = null,
-    val profile: Map<String, String>? = null,
 )
-
-interface IdentityOperationService {
-    suspend fun execute(action: IdentityOperation, request: IdentityOperationRequest): IdentityOperationResponse
-    suspend fun reset(): IdentityOperationResponse
-}
-
-/** Deterministic in-memory demo behavior. It performs no cryptographic or provider verification. */
-class StubIdentityOperationService : IdentityOperationService {
-    private val users = linkedSetOf<String>()
-    private var currentUser: String? = null
-    private var active = false
-    private var tokenVersion = 0
-    private var lastRefreshToken = "lab-refresh-0"
-
-    override suspend fun execute(action: IdentityOperation, request: IdentityOperationRequest): IdentityOperationResponse {
-        val email = request.email?.trim()?.lowercase()
-        return when (action) {
-            IdentityOperation.REGISTER -> {
-                if (email.isNullOrBlank()) fail("Email is required")
-                if (!users.add(email)) fail("An account already exists for this email")
-                currentUser = email
-                startSession("Simulated account registered")
-            }
-            IdentityOperation.LOGIN -> {
-                if (email.isNullOrBlank() || email !in users) fail("No lab account found for this email")
-                currentUser = email
-                startSession("Simulated login succeeded")
-            }
-            IdentityOperation.PASSKEY_REGISTRATION_OPTIONS,
-            IdentityOperation.PASSKEY_REGISTRATION_VERIFY,
-            IdentityOperation.PASSKEY_AUTHENTICATION_OPTIONS,
-            IdentityOperation.PASSKEY_AUTHENTICATION_VERIFY -> fail("Passkey operations are handled by the WebAuthn service")
-            IdentityOperation.SESSION -> session()
-            IdentityOperation.REFRESH -> {
-                if (!active) fail("No active session")
-                tokenVersion++
-                tokenResponse(
-                    if (request.rotateRefreshToken == false) "Simulated access token refreshed; refresh token kept" else "Simulated tokens refreshed and rotated",
-                    rotateRefreshToken = request.rotateRefreshToken != false,
-                )
-            }
-            IdentityOperation.LOGOUT, IdentityOperation.REVOKE_SESSION -> {
-                active = false
-                IdentityOperationResponse(message = "Simulated session revoked", sessionStatus = "revoked")
-            }
-            IdentityOperation.EXPIRE_SESSION -> {
-                active = false
-                IdentityOperationResponse(message = "Simulated session expired", sessionStatus = "expired")
-            }
-            IdentityOperation.EMAIL_VERIFY, IdentityOperation.EMAIL_CHANGE ->
-                error("Email changes require the authenticated session routes")
-            IdentityOperation.AGE_ASSURANCE_SCENARIO -> IdentityOperationResponse(message = "Simulated demo scenario received; no age assurance was performed")
-            IdentityOperation.PROFILE -> {
-                if (!active) fail("Sign in to access the protected profile")
-                IdentityOperationResponse(message = "Simulated protected profile returned", authenticated = true, userId = currentUser, sessionStatus = "authenticated", profile = mapOf("email" to (currentUser ?: ""), "displayName" to "Lab Test User"))
-            }
-            IdentityOperation.RESET -> reset()
-        }
-    }
-
-    override suspend fun reset(): IdentityOperationResponse {
-        users.clear(); currentUser = null; active = false; tokenVersion = 0; lastRefreshToken = "lab-refresh-0"
-        return IdentityOperationResponse(message = "Lab state reset", sessionStatus = "anonymous")
-    }
-
-    private fun startSession(message: String): IdentityOperationResponse {
-        active = true
-        tokenVersion++
-        return tokenResponse(message).copy(userId = currentUser)
-    }
-
-    private fun tokenResponse(message: String, rotateRefreshToken: Boolean = true): IdentityOperationResponse {
-        if (rotateRefreshToken || lastRefreshToken == "lab-refresh-0") lastRefreshToken = "lab-refresh-$tokenVersion"
-        return IdentityOperationResponse(
-            message = message, authenticated = active, userId = currentUser,
-            sessionStatus = if (active) "authenticated" else "anonymous",
-            accessToken = "lab-access-$tokenVersion", refreshToken = lastRefreshToken, expiresInSeconds = 300,
-        )
-    }
-
-    private fun session() = IdentityOperationResponse(
-        message = if (active) "Simulated session is active" else "No active session",
-        authenticated = active, userId = currentUser,
-        sessionStatus = if (active) "authenticated" else "anonymous",
-    )
-
-    private fun fail(message: String): Nothing = throw IdentityOperationRequestException(message)
-}
 
 class IdentityOperationRequestException(
     message: String,

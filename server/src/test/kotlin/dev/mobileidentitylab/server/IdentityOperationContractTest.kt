@@ -86,6 +86,10 @@ class IdentityOperationContractTest {
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(body.contains("\"simulated\":true"))
         assertTrue(body.contains("no age assurance was performed"))
+        assertTrue(body.contains("\"authenticated\":false"))
+        assertEquals("anonymous", jsonValue(body, "sessionStatus"))
+        assertFalse(body.contains("\"accessToken\""))
+        assertFalse(body.contains("\"refreshToken\""))
         assertFalse(body.contains("\"profile\""))
     }
 

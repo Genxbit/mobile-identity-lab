@@ -11,7 +11,6 @@ import io.ktor.serialization.gson.gson
 private data class HealthResponse(val labControlsEnabled: Boolean, val status: String = "ok")
 
 fun Application.module(
-    service: IdentityOperationService = StubIdentityOperationService(),
     emailIdentityService: EmailIdentityService = InMemoryEmailIdentityService(),
     passkeyService: PasskeyService = InMemoryPasskeyService(emailIdentityService),
     federatedIdentityService: FederatedIdentityService = ConfiguredFederatedIdentityService(emailIdentityService),
@@ -20,6 +19,6 @@ fun Application.module(
     install(ContentNegotiation) { gson() }
     routing {
         get("/health") { call.respond(HealthResponse(labControlsEnabled)) }
-        identityRoutes(service, emailIdentityService, passkeyService, federatedIdentityService, labControlsEnabled)
+        identityRoutes(emailIdentityService, passkeyService, federatedIdentityService, labControlsEnabled)
     }
 }

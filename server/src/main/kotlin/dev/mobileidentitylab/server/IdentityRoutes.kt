@@ -10,7 +10,6 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 
 fun Route.identityRoutes(
-    simulatedService: IdentityOperationService,
     emailIdentityService: EmailIdentityService,
     passkeyService: PasskeyService,
     federatedIdentityService: FederatedIdentityService,
@@ -92,22 +91,22 @@ fun Route.identityRoutes(
     }
     post("/api/v1/lab/reset") {
         respondLabControl(labControlsEnabled) {
-            simulatedService.reset()
             passkeyService.reset()
             federatedIdentityService.reset()
             call.respond(emailIdentityService.reset())
         }
     }
 
-    post(IdentityOperation.EMAIL_CHANGE.path) {
+    post("/api/v1/email/change") {
         respondIdentity { call.respond(emailIdentityService.requestEmailChange(call.bearerToken(), call.receive())) }
     }
-    post(IdentityOperation.EMAIL_VERIFY.path) {
+    post("/api/v1/email/verify") {
         respondIdentity { call.respond(emailIdentityService.confirmEmailChange(call.bearerToken(), call.receive())) }
     }
 
-    post(IdentityOperation.AGE_ASSURANCE_SCENARIO.path) {
-        respondSimulatedAction(simulatedService, IdentityOperation.AGE_ASSURANCE_SCENARIO)
+    post("/api/v1/age-assurance/simulate") {
+        call.receive<AgeAssuranceScenarioRequest>()
+        call.respond(IdentityOperationResponse(message = "Simulated demo scenario received; no age assurance was performed"))
     }
 }
 
@@ -127,18 +126,6 @@ private suspend fun RoutingContext.respondIdentity(operation: suspend () -> Unit
             HttpStatusCode.fromValue(error.statusCode),
             IdentityOperationResponse(simulated = false, message = error.message ?: "Invalid identity request"),
         )
-    }
-}
-
-private suspend fun RoutingContext.respondSimulatedAction(
-    service: IdentityOperationService,
-    action: IdentityOperation,
-) {
-    try {
-        val request = call.receive<IdentityOperationRequest>()
-        call.respond(service.execute(action, request))
-    } catch (error: IdentityOperationRequestException) {
-        call.respond(HttpStatusCode.BadRequest, IdentityOperationResponse(message = error.message ?: "Invalid identity operation request"))
     }
 }
 
