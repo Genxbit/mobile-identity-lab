@@ -1,5 +1,3 @@
-import Foundation
-
 @MainActor
 protocol PasskeyAuthenticator {
     func register(optionsJSON: String) async throws -> String

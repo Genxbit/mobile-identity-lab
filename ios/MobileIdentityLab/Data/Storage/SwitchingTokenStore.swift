@@ -1,5 +1,3 @@
-import Foundation
-
 @MainActor final class SwitchingTokenStore: TokenStore {
     enum Mode: String, CaseIterable { case memory = "In memory", keychain = "Keychain" }
     private let memory = MemoryTokenStore()
