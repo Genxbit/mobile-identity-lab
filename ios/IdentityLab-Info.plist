@@ -2,6 +2,30 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>FacebookAdvertiserIDCollectionEnabled</key>
+	<false/>
+	<key>FacebookAppID</key>
+	<string>$(FACEBOOK_APP_ID)</string>
+	<key>FacebookAutoLogAppEventsEnabled</key>
+	<false/>
+	<key>FacebookClientToken</key>
+	<string>$(FACEBOOK_CLIENT_TOKEN)</string>
+	<key>FacebookDisplayName</key>
+	<string>Identity Lab</string>
+	<key>GIDClientID</key>
+	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
+	<key>GIDServerClientID</key>
+	<string>$(GOOGLE_SERVER_CLIENT_ID)</string>
+	<key>GOOGLE_REVERSED_CLIENT_ID</key>
+	<string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
+	<key>OIDC_CLIENT_ID</key>
+	<string>$(OIDC_CLIENT_ID)</string>
+	<key>OIDC_ISSUER</key>
+	<string>$(OIDC_ISSUER)</string>
+	<key>OIDC_REDIRECT_URI</key>
+	<string>$(OIDC_REDIRECT_URI)</string>
+	<key>PASSKEY_RP_ID</key>
+	<string>$(PASSKEY_RP_ID)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

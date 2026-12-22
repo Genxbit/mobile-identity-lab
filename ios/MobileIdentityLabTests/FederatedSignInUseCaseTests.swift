@@ -24,6 +24,16 @@ private final class FakeFederatedAuthenticator: FederatedAuthenticator {
 
 @MainActor
 struct FederatedSignInUseCaseTests {
+    @Test
+    func appBundleIncludesSignInSettings() {
+        // Unconfigured providers still have keys with empty or placeholder values.
+        for key in ["GIDClientID", "GIDServerClientID", "GOOGLE_REVERSED_CLIENT_ID",
+                    "FacebookAppID", "FacebookClientToken", "OIDC_ISSUER", "OIDC_CLIENT_ID",
+                    "OIDC_REDIRECT_URI", "PASSKEY_RP_ID"] {
+            #expect(Bundle.main.object(forInfoDictionaryKey: key) is String, "Missing \(key)")
+        }
+    }
+
     @Test func googlePassesServerNonceToAuthenticatorAndExchangesIDToken() async throws {
         let requests = ProviderRequests()
         let client = IdentityClient(backend: Backend("https://example.test")!) { request in

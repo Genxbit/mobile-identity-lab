@@ -2,11 +2,15 @@
 
 This guide covers the Android, iOS and Ktor exchanges and shows where each app coordinates them. Client examples omit setup, UI, and routine error handling. Never log passwords, tokens, authorization codes, passkey assertions, or MFA/recovery codes.
 
+Start with [email sign-in](#email-and-password) and [protected profile access](#sessions-and-token-storage). Then try [passkeys](#passkeys), [Google](#google-sign-in), [Facebook](#facebook-login), [OIDC](#external-oidc-with-pkce) or [MFA and recovery](#mfa-and-account-recovery). See also [email changes and age signals](#email-changes-and-age-assurance) and [development controls](#development-controls).
+
+Both apps send the lab access token in the `Authorization: Bearer <access-token>` header for session-bound requests. Provider tokens are exchanged at sign-in. Subsequent requests use Ktor's own tokens. See the [API contract](api/openapi.yaml) for request and response schemas.
+
 ## Email and password
 
 Ktor hashes passwords with Argon2id and keeps accounts and sessions in memory. Registration starts with a restricted session until email verification. Email delivery is simulated: a development code is shown in the app and does not prove mailbox access.
 
-**Setup:** Run the backend with `APP_ENV=development` to receive the test code. For a device, use the HTTPS setup in the [README](../README.md#run-locally).
+Run the backend with `APP_ENV=development` to receive the test code. For a device, use the HTTPS setup in the [README](../README.md#run-locally).
 
 ```mermaid
 sequenceDiagram
@@ -19,6 +23,12 @@ sequenceDiagram
     S-->>A: OperationResponse and verified account
 ```
 
+Use a test password of at least 15 characters at registration. The verification code expires after ten minutes or five incorrect attempts. A restricted session can request the current development code again by posting `{}` to `/api/v1/auth/email/verify`.
+
+### Returning users
+
+For an existing verified password account, the apps send `POST /api/v1/auth/login` with `email` and `password`. Ktor checks the password and returns either an authenticated session or an [MFA challenge](#mfa-sign-in). Unverified accounts and incorrect credentials receive HTTP 401.
+
 ### Android
 
 ```kotlin
@@ -27,7 +37,7 @@ signIn.authenticateEmail(EmailAuthAction.Register, email, password)
 verifyEmail.verify(code)
 ```
 
-`SignInUseCase` also handles sign-in with `EmailAuthAction.SignIn`. Its repository builds the REST request, and the session manager publishes token-free session state. The typed sign-in flow shows email or MFA verification as needed. On success it removes the auth graph from the back stack and opens Signed In.
+`SignInUseCase` also handles sign-in with `EmailAuthAction.SignIn`. Its repository builds the REST request, and the session manager publishes token-free session state. The typed sign-in flow shows email or MFA verification as needed. On success it removes the auth graph from the back stack and shows the signed-in Home tab.
 
 ### iOS
 
@@ -41,6 +51,20 @@ The view model uses the restricted session's access token for verification, then
 
 ## Sessions and token storage
 
+### Restore a session and open a protected profile
+
+At startup, clients with stored credentials call `GET /api/v1/session`. Ktor returns the current session status without issuing tokens. If the status is `anonymous`, the clients try the stored refresh token. A rejected refresh ends the local session.
+
+| Result of `GET /api/v1/profile` | What it means | What the app can do |
+|---|---|---|
+| 200 | The session has profile access. | Show the display name and email when available. |
+| 401 | The access token is missing, invalid or expired. | In reactive mode, refresh and retry the profile request once if refresh succeeds. |
+| 403 | The session still requires email verification. | Complete verification before opening the profile. |
+
+### Refresh and sign out
+
+In **Session → Session experiments**, choose manual refresh, reactive refresh after a profile 401, or proactive refresh before expiry while the app is active. The storage selection applies to the next sign-in. Ktor issues 15-minute access tokens and sets a seven-day refresh deadline at sign-in.
+
 Refresh returns a new access token and, when rotation is enabled, a new refresh token. Clients replace the pair together. Server sessions are in memory and disappear when Ktor restarts.
 
 ```mermaid
@@ -52,6 +76,8 @@ sequenceDiagram
     S-->>A: SessionResponse with current token pair
     A->>A: Replace locally stored token pair
 ```
+
+**Sign out** calls `POST /api/v1/session/logout` to revoke the lab session. **Clear local credentials** removes the device’s copy only. Neither action ends a separate provider browser session.
 
 ### Android
 
@@ -76,6 +102,26 @@ let state: SessionState = try await session.refresh(rotate: rotateRefreshToken)
 ## Passkeys
 
 Both clients use the same WebAuthn options and verification endpoints. The platform API creates or returns a credential; Ktor and Yubico verify the challenge, origin, RP ID, and signature. Registration requires a verified signed-in account; authentication can discover a passkey.
+
+### Register a passkey
+
+From a verified session, open **Explore → Set up a passkey**. Both requests use the session’s bearer token.
+
+```mermaid
+sequenceDiagram
+    participant A as Mobile app
+    participant S as Ktor
+    participant P as Platform credential provider
+    A->>S: POST /api/v1/passkeys/registration/options
+    S-->>A: Ceremony ID and creation options
+    A->>P: Create a passkey for the relying party
+    P-->>A: Registration credential
+    A->>S: POST /api/v1/passkeys/registration/verify (ceremonyId, credentialJson)
+    S->>S: Verify registration and store the public credential
+    S-->>A: Registration confirmed
+```
+
+Sign out and select **Passkey** to test authentication. If MFA is enabled, complete the challenge before the app receives session tokens. The registration lives in Ktor memory. Resetting the lab can leave a passkey on the device with no matching server record.
 
 ### Android passkey authentication
 
@@ -109,7 +155,7 @@ sequenceDiagram
     S-->>A: SessionResponse
 ```
 
-**Setup:** Both platforms require a public HTTPS RP domain and platform association. Android needs `/.well-known/assetlinks.json`, the package/signing fingerprint and matching Android origin. iOS needs `/.well-known/apple-app-site-association`, Associated Domains and the matching iOS origin. The local API may still use Caddy. Follow the [passkey setup](../README.md#passkey-sign-in-public-domain-required). Caddy does not replace public domain association.
+Both platforms require a public HTTPS RP domain and platform association. Android needs `/.well-known/assetlinks.json`, the package/signing fingerprint and matching Android origin. iOS needs `/.well-known/apple-app-site-association`, Associated Domains and the matching iOS origin. The local API may still use Caddy. Follow the [passkey setup](../README.md#passkey-sign-in-public-domain-required). Caddy does not replace public domain association.
 
 ### Android
 
@@ -130,6 +176,12 @@ try await passkeys.register(token: session.tokens().access)
 ```
 
 The adapter uses AuthenticationServices. The view model handles an MFA challenge in the authentication response before storing tokens. Public associations and live device ceremonies remain unverified.
+
+## Provider accounts
+
+Ktor identifies returning provider accounts by provider and subject. Google and OIDC require a verified email. If a new provider identity claims an email already in use, Ktor rejects the sign-in with HTTP 409 instead of linking accounts. Facebook uses the provider subject without requesting email.
+
+The provider diagrams show the successful path without MFA. An enrolled account must also complete [MFA sign-in](#mfa-sign-in). Provider configuration and live end-to-end testing are separate from the local email demo.
 
 ## Google Sign-In
 
@@ -167,17 +219,17 @@ sequenceDiagram
     S-->>A: SessionResponse
 ```
 
-**Setup:** Create Android, iOS and Web OAuth clients in the same Google project. Ktor’s accepted audience must match the Web client ID. Use the Android debug signing fingerprint and iOS bundle ID `dev.mobileidentitylab.ios` on their respective clients. See [Google setup](../README.md#google-sign-in).
+Create Android, iOS and Web OAuth clients in the same Google project. Ktor’s accepted audience must match the Web client ID. Use the Android debug signing fingerprint and iOS bundle ID `dev.mobileidentitylab.ios` on their respective clients. See [Google setup](../README.md#google-sign-in).
 
 ### Android
 
 ```kotlin
-val nonce = authenticationRepository.createGoogleNonce()
-val idToken = googleCredentialProvider.getIdToken(activity, nonce)
-return authenticationRepository.signInWithGoogle(idToken)
+val nonce = repository.createGoogleNonce()
+val idToken = credentialProvider.getIdToken(activity, nonce)
+return repository.signInWithGoogle(idToken)
 ```
 
-The use case passes the nonce into `GetGoogleIdOption` and posts the returned ID token to `POST /api/v1/providers/google/sign-in`.
+The credential provider passes the nonce into `GetGoogleIdOption` and the repository posts the returned ID token to `POST /api/v1/providers/google/sign-in`.
 
 ### iOS
 
@@ -196,21 +248,23 @@ The native Meta SDK returns an access token; Ktor checks it against the configur
 sequenceDiagram
     participant A as Mobile app
     participant M as Meta Login SDK
+    participant G as Meta Graph API
     participant S as Ktor
     A->>M: Start native Facebook Login
     M-->>A: Access token
     A->>S: POST /api/v1/providers/facebook/sign-in (accessToken)
-    S->>M: Validate token and app identity
+    S->>G: Validate token and app identity
+    G-->>S: Token details and user ID
     S-->>A: SessionResponse
 ```
 
-**Setup:** Configure the Android package/signing key and iOS bundle ID in your Meta app. Put the client token in local client config; keep the Meta app secret on the server only. See [Facebook setup](../README.md#facebook-login).
+Configure the Android package/signing key and iOS bundle ID in your Meta app. Put the client token in local client config; keep the Meta app secret on the server only. See [Facebook setup](../README.md#facebook-login).
 
 ### Android
 
 ```kotlin
-val accessToken = facebookCredentialProvider.getAccessToken(activity)
-return authenticationRepository.signInWithFacebook(accessToken)
+val accessToken = credentialProvider.getAccessToken(activity)
+return repository.signInWithFacebook(accessToken)
 ```
 
 The use case obtains an access token from the Meta Login SDK and sends it to the typed Ktor endpoint.
@@ -246,7 +300,7 @@ sequenceDiagram
     S-->>A: SessionResponse
 ```
 
-**Setup:** Register a public native client with the external issuer and use the exact platform redirect URI. Android uses `dev.mobileidentitylab:/oauth2redirect`; iOS uses `dev.mobileidentitylab.ios:/oauth2redirect`. Configure the matching issuer and client ID for Ktor. See [OIDC setup](../README.md#external-oidc-with-pkce).
+Register a public native client with the external issuer and use the exact platform redirect URI. Android uses `dev.mobileidentitylab:/oauth2redirect`; iOS uses `dev.mobileidentitylab.ios:/oauth2redirect`. Configure the matching issuer and client ID for Ktor. See [OIDC setup](../README.md#external-oidc-with-pkce).
 
 ### Android
 
@@ -268,9 +322,11 @@ No client secret belongs in either native app. Missing provider configuration di
 
 ## MFA and account recovery
 
-When MFA is required, primary sign-in returns a challenge without session tokens. The app asks the user’s authenticator for a TOTP code; Ktor issues tokens only after verification. Enrollment is confirmed with a code from the authenticator app.
+When MFA is required, primary sign-in returns a challenge without session tokens. The user enters a time-based one-time password (TOTP) from their authenticator; Ktor issues tokens only after verification. Enrollment is confirmed with a code from the authenticator app.
 
 ### MFA enrollment
+
+Follow the [local MFA walkthrough](../README.md#test-authenticator-mfa-with-local-ktor). Both enrollment requests require a signed-in session. Confirm within three minutes. Confirmation keeps the enrolling session and revokes other sessions for the account.
 
 ```mermaid
 sequenceDiagram
@@ -278,14 +334,16 @@ sequenceDiagram
     participant S as Ktor
     participant T as Authenticator app
     A->>S: POST /api/v1/mfa/enrollment
-    S-->>A: Provisioning URI
-    A->>T: Add account from URI
+    S-->>A: Setup key and provisioning URI
+    A->>T: User copies the key or scans the QR code
     T-->>A: Current TOTP code
-    A->>S: POST /api/v1/mfa/enrollment/confirm
+    A->>S: POST /api/v1/mfa/enrollment/confirm (code)
     S-->>A: MFA enabled
 ```
 
 ### MFA sign-in
+
+Each sign-in challenge expires after three minutes. A code already used for enrollment or sign-in cannot be reused in the same time step.
 
 ```mermaid
 sequenceDiagram
@@ -295,7 +353,7 @@ sequenceDiagram
     A->>S: Primary sign-in request
     S-->>A: MFA challenge without tokens
     T-->>A: Current TOTP code
-    A->>S: POST /api/v1/mfa/verify
+    A->>S: POST /api/v1/mfa/verify (challengeId, code)
     S->>S: Check code, expiry and replay
     S-->>A: Authenticated session
 ```
@@ -310,7 +368,7 @@ val setup: MfaSetupResponse = accountRepository.enrollMfa()
 mfa.confirmEnrollment(enrollmentCode)
 ```
 
-The enrollment response contains the one-time setup URI; confirm it with a current code from the authenticator app.
+The provisioning URI contains the shared secret used to generate future codes. Keep the key and QR code private.
 
 ### iOS
 
@@ -327,11 +385,9 @@ let enabled: OperationResponse = try await mfa.confirm(
 )
 ```
 
-The enrollment response contains a one-time provisioning URI. Keep it and the authenticator codes private.
-
 ### Password recovery
 
-Recovery codes are shown only in local development and do not prove mailbox access. Successful recovery changes the local test password and revokes sessions.
+Recovery codes are shown only in local development and do not prove mailbox access. Use **Explore → Recover access**. The code expires after ten minutes. Ktor returns a generic response to avoid disclosing whether an account exists. For a matching password account, completing recovery changes the password, revokes sessions and clears pending MFA challenges. Enrolled MFA stays enabled.
 
 ```mermaid
 sequenceDiagram
@@ -367,8 +423,18 @@ let completed: OperationResponse = try await accounts.completeRecovery(
 
 Use **Explore → Manage your email** while signed in. Both apps request a change with `POST /api/v1/email/change` and confirm with `POST /api/v1/email/verify` in the same session. Enter the development code within ten minutes. Five incorrect attempts invalidate it. Delivery is simulated and proves no mailbox access.
 
-After confirmation, sign in with the new email and the existing password. Provider-only accounts keep their existing sign-in method. The stable account ID preserves sessions, MFA and passkey associations. Changes last until the in-memory lab is reset or restarted.
+After confirmation, a password account can use the new email and existing password on the next sign-in. Provider-only accounts keep their existing sign-in method. The stable account ID preserves sessions, MFA and passkey associations. Changes last until the in-memory lab is reset or restarted.
 
-Age assurance does not verify age or affect access. See the [feature matrix](FEATURE_MATRIX.md) for status and limitations.
+In **Explore → Explore age signals**, the app sends a selected scenario to `POST /api/v1/age-assurance/simulate`. For example, `{"scenario":"18-plus"}` receives a simulated acknowledgement. Ktor makes no age decision and grants no access. See the [feature matrix](FEATURE_MATRIX.md) for status and limitations.
 
-The platform-independent endpoint definitions are in [OpenAPI](api/openapi.yaml); setup instructions are grouped by enabler in the [README](../README.md#optional-sign-in-setup).
+## Development controls
+
+Use **Developer tools** to check the selected backend with `GET /health`. The response includes `labControlsEnabled`. Ktor returns HTTP 404 for the following operations unless both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true` are set. Use only disposable accounts on a trusted local network.
+
+| Operation | Effect |
+|---|---|
+| `POST /api/v1/lab/session/expire` | Removes the active session and reports it as expired. Both tokens stop working. |
+| `POST /api/v1/lab/session/revoke` | Revokes the specified session using the same server operation as sign-out. |
+| `POST /api/v1/lab/reset` | Clears all in-memory accounts, sessions, challenges and passkey registrations on this backend for every connected client. |
+
+To test reactive refresh, let the access token expire naturally. The development expiry control removes the entire session, so it cannot demonstrate a successful refresh.

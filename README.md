@@ -2,7 +2,13 @@
 
 A hands-on mobile identity lab with Android Compose, SwiftUI and a Ktor backend. It explores email/password, passkeys, Google and Facebook sign-in, external OIDC with OAuth 2.0 Authorization Code + PKCE, TOTP MFA, sessions and token refresh, and account recovery. Email delivery and age assurance are simulated. The lab is for learning, not production use.
 
-**Quick links:** [Run Android](#android) · [Run iOS](#ios) · [Configure sign-in providers](#optional-sign-in-setup) · [Learn the flows](#learn-and-verify)
+For a quick tour without running the apps, start with the [Authorization Guide](docs/AUTHORIZATION_GUIDE.md). Follow a sign-in request from Android or iOS to Ktor through sequence diagrams and code examples, then see how the server decides who can open a protected profile.
+
+**Get started** · [Start Ktor](#start-the-backend) · [Android](#android) · [iOS](#ios) · [Optional sign-in providers](#optional-sign-in-setup) · [Learn and verify](#learn-and-verify)
+
+**Explore the code** · [Authorization flows](docs/AUTHORIZATION_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [API contract](docs/api/openapi.yaml) · [Security guidance](docs/SECURITY_GUIDANCE.md)
+
+**Project overview** · [Feature matrix](docs/FEATURE_MATRIX.md) · [Project state](docs/PROJECT_STATE.md) · [Roadmap](docs/ROADMAP.md)
 
 ## The demo UI
 
@@ -26,8 +32,6 @@ More screens and artwork are in the [design reference](docs/design/phase-3-andro
 - Email changes update the local account. Email delivery and age assurance are simulated. Provider sign-in and live passkey setup need your own configuration.
 - Accounts and sessions are in memory and reset when the server restarts.
 
-See the [authorization guide](docs/AUTHORIZATION_GUIDE.md) for short request/response examples and sequence diagrams.
-
 ## Run locally
 
 The backend is shared by both apps; choose the matching Caddy configuration in the Android or iOS steps below. These steps assume macOS. Install [JDK 25](https://adoptium.net/temurin/releases/?version=25) and [Caddy](https://caddyserver.com/) (`brew install caddy` with Homebrew). For Android, also install [Android Studio](https://developer.android.com/studio), Android SDK Platform 37.2 and Platform-Tools. The app supports API 28+.
@@ -45,6 +49,8 @@ Ktor listens on `127.0.0.1:8080`. Verify it in another terminal:
 ```sh
 curl http://localhost:8080/health
 ```
+
+To enable session expiry, revocation and reset on either platform, start Ktor with both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true`. Restart Ktor after changing these flags so `/health` reports the updated setting. Use these controls only on a trusted local network with disposable accounts.
 
 Choose one Caddy configuration for the device you are testing; both serve HTTPS on port `8443` and forward traffic to Ktor. Keep the chosen proxy running while testing.
 
@@ -87,31 +93,28 @@ On the device, install it from **Settings → Security & privacy → More securi
 
 #### Build and install
 
-For an **emulator** (default URL is `https://10.0.2.2:8443`):
+For the **Android Emulator** with Caddy running on the same Mac, use the default build. The emulator uses `10.0.2.2` to reach the Mac’s loopback interface, so the default backend URL is `https://10.0.2.2:8443`.
 
 ```sh
 ./gradlew :android:app:installDebug
 ```
 
-For a **Pixel on the same Wi-Fi** as the Mac:
+For a **physical Android phone** on the same Wi-Fi as the Mac running Caddy:
 
 ```sh
 export MAC_LAN_IP="$(ipconfig getifaddr en0)"
 ./gradlew :android:app:installDebug "-PapiBaseUrl=https://${MAC_LAN_IP}:8443"
 ```
 
-Open the app and create a disposable test account. Use a password with at least 15 characters, then complete the in-app email verification using the development code. No `adb reverse` is needed. Keep this setup on a trusted local network; do not use personal credentials.
+If the HTTPS endpoint runs on another machine, use its reachable hostname or IP address and HTTPS port. The device must trust the certificate and the address must match it. Set the build default with `-PapiBaseUrl=https://<host>:<port>` or change it in the app without rebuilding.
 
-Under **Developer tools → Backend connection**, enter the HTTPS base URL and tap **Save URL**. Android remembers the saved URL across restarts and uses it in preference to the build default. Switching backends clears the previous session.
+1. Open **Developer tools → Backend connection**.
+2. Check the displayed URL. If needed, enter the HTTPS address of your backend. For a phone connecting to Caddy on your Mac, use `https://<MAC_LAN_IP>:8443` with your Mac’s Wi-Fi IP address.
+3. Tap **Save URL**, then **Check health** to test the saved address.
+
+Android remembers the saved URL across restarts and uses it in preference to the build default. Switching backends clears the previous session. No `adb reverse` is needed.
 
 If the app reports the backend unavailable, check that Ktor and Caddy are running, the phone and Mac are on the same Wi-Fi, the active URL uses the Mac’s current IP, and the Caddy certificate is installed on the device.
-
-To test authenticator MFA with local Ktor, sign in with a verified test account and open **Explore → Protect an account**. Android requests a pending key automatically.
-
-- On the same phone, tap **Copy setup key**. In a trusted authenticator, add a time-based account named Mobile Identity Lab and paste the key. Use a test-only authenticator profile with cloud sync off. The key passes through the system clipboard.
-- From the emulator, select **Show QR code for another device** and scan it with a phone. Android uses ZXing locally to encode the server’s setup URI. The authenticator can generate codes offline.
-
-Keep the setup key and QR code private. Enter the current six-digit code and tap **Confirm setup** within three minutes. **Get a new setup key** invalidates the previous pending key. To test sign-in, sign out, wait for a fresh code, then sign in again with email and password and enter that code. Keep both clocks synchronized. Restarting the in-memory server removes the test account and enrollment.
 
 ### iOS
 
@@ -127,7 +130,7 @@ Trust the local Caddy root certificate once per simulator:
 xcrun simctl keychain booted add-root-cert "$HOME/Library/Application Support/Caddy/pki/authorities/local/root.crt"
 ```
 
-Open the Xcode project, select an iPhone Simulator and press **⌘R**. In the app, use **Developer tools → Check connection**. The simulator backend URL is `https://localhost:8443`.
+Open the Xcode project, select an iPhone Simulator and press **⌘R**. Follow [Configure the iOS backend](#configure-the-ios-backend) below.
 
 #### Physical iPhone
 
@@ -145,7 +148,7 @@ Install and trust Caddy’s root certificate on the iPhone once:
 3. Open **Settings** and install the downloaded profile. If **Profile Downloaded** does not appear, look under **General → VPN & Device Management**.
 4. Go to **General → About → Certificate Trust Settings** and enable full trust for **Caddy Local Authority**.
 
-This makes the iPhone trust certificates issued by your Mac’s local Caddy CA. Apple requires enabling full trust separately for manually installed root certificates; see [Apple’s instructions](https://support.apple.com/en-us/102390). In the app, open **Developer tools → Configure backend**, enter the printed `https://<MAC_LAN_IP>:8443` URL and tap **Check connection**. For `ERR_CERT_AUTHORITY_INVALID`, check certificate installation and full trust. For a timeout, check the IP, Wi-Fi and that Caddy is running.
+This makes the iPhone trust certificates issued by your Mac’s local Caddy CA. Apple requires enabling full trust separately for manually installed root certificates; see [Apple’s instructions](https://support.apple.com/en-us/102390).
 
 To run on your iPhone, add your Apple account in Xcode, connect the phone and create the ignored file `ios/Signing.local.xcconfig` with your own team ID:
 
@@ -153,15 +156,15 @@ To run on your iPhone, add your Apple account in Xcode, connect the phone and cr
 DEVELOPMENT_TEAM = YOUR_TEAM_ID
 ```
 
-`ios/Signing.xcconfig` includes this local file. Select the phone as the Xcode run destination and press **⌘R**. The project’s default bundle identifier is `dev.mobileidentitylab.ios`.
+`ios/Signing.xcconfig` includes this local file. Select the phone as the Xcode run destination and press **⌘R**. The project’s default bundle identifier is `dev.mobileidentitylab.ios`. For a Personal Team, keep automatic signing enabled and skip the optional passkey settings below.
 
-#### iOS session and account experiments
+#### Configure the iOS backend
 
-- **Token storage:** while signed in, choose memory or device-only Keychain under Session → Session experiments. The choice applies to the next session. Quitting discards in-memory credentials. Signing out clears both stores for this backend.
-- **Refresh:** manual is the default. Reactive refresh retries one protected-profile request after HTTP 401. Proactive refresh is best-effort while the app is open; it pauses in background and checks session status when the app returns.
-- **MFA:** open **Explore → Protect an account** with a verified test account. Setup starts automatically. Tap **Copy setup key** and paste it into a time-based entry in a trusted authenticator on the same iPhone. The pasteboard item stays local to the device and expires after one minute. From Simulator, use **Show QR code for another device** and scan it with a phone. Keep both private and use a test-only authenticator with cloud sync off. Confirm with the six-digit code within three minutes. **Get a new setup key** replaces the pending key. When an account requires MFA, sign-in pauses for the code before issuing a session.
-- **Recovery and email change:** local development codes appear in the app. Recovery changes the test password and revokes sessions. These codes do not prove mailbox access.
-- **Development controls:** expire/revoke/reset are disabled unless Ktor has both `APP_ENV=development` and `LAB_CONTROLS_ENABLED=true`. Restart Ktor after updating so `/health` reports `labControlsEnabled`. The apps treat a missing flag as disabled. Keep these controls on a trusted local network and use disposable accounts.
+1. Open **Developer tools → Configure backend** under **Backend connection**.
+2. Enter `https://localhost:8443` in the simulator. On a physical iPhone, enter the URL printed above, `https://<MAC_LAN_IP>:8443`, using your Mac’s Wi-Fi IP address.
+3. Tap **Check connection**. When **Available** appears, tap **Save**.
+
+For certificate errors, check certificate installation and full trust. For a timeout, check the IP address, Wi-Fi connection and that Ktor and Caddy are running.
 
 ### Optional sign-in setup
 
@@ -253,10 +256,12 @@ oidcRedirectUri=dev.mobileidentitylab:/oauth2redirect
 iOS — add issuer and public native client settings to `ios/Signing.local.xcconfig` and register the exact redirect URI at the issuer:
 
 ```xcconfig
-OIDC_ISSUER = https://YOUR_AUTHORIZATION_SERVER
+OIDC_ISSUER = https:/$()/YOUR_AUTHORIZATION_SERVER
 OIDC_CLIENT_ID = YOUR_NATIVE_APP_CLIENT_ID
 OIDC_REDIRECT_URI = dev.mobileidentitylab.ios:/oauth2redirect
 ```
+
+Keep the `$()` in the iOS example. It expands to an empty string so Xcode reads the full HTTPS URL instead of treating `//` as a comment. Use the normal `https://` prefix for Android and Ktor.
 
 Configure the same iOS issuer and client ID for Ktor below. The iOS flow uses the system browser, PKCE S256, state and the API-issued nonce; Ktor remains a relying party and does not host authorization endpoints. Do not use a client secret in the app.
 
@@ -353,9 +358,10 @@ After setup, create and verify an email test account, sign in, and register a pa
    ```xcconfig
    DEVELOPMENT_TEAM = YOUR_TEAM_ID
    PASSKEY_RP_ID = your-rp-domain.example
+   CODE_SIGN_ENTITLEMENTS = MobileIdentityLab/MobileIdentityLab.entitlements
    ```
 
-   The project adds the `webcredentials` Associated Domains entitlement using this RP ID. Rebuild and install the app with your team.
+   The entitlement file enables `webcredentials` for this RP ID. Use a signing team and provisioning profile that support Associated Domains. Rebuild and install the app with that team.
 
 3. **Configure Ktor.** Set the same RP ID and its exact HTTPS origin. The iOS origin is the RP web origin, unlike Android’s APK-key hash:
 
@@ -371,13 +377,24 @@ After setup, create and verify an email test account, sign in, and register a pa
 
 ## Learn and verify
 
+### Test authenticator MFA with local Ktor
+
+Use a trusted local network and a disposable test account. Create an email account with a test password of at least 15 characters and complete verification using the in-app development code.
+
+1. Sign in with the verified account and open **Explore → Protect an account**. Both apps request a setup key automatically.
+2. Add the account to a trusted authenticator. Use a test-only profile with cloud sync off and keep the setup key and QR code private.
+   - **On the same phone**, tap **Copy setup key**. In the authenticator, add a time-based account named Mobile Identity Lab and paste the key. Android uses the system clipboard. On iOS, the copied key stays on the device and expires after one minute.
+   - **From an emulator, simulator or second device**, tap **Show QR code for another device** and scan it with the authenticator on your phone. Both apps generate the QR code locally. The authenticator can generate codes offline.
+3. Within three minutes of starting setup, enter the current six-digit code in the lab and tap **Confirm setup**. If the key expires, tap **Get a new setup key** and add it to the authenticator again. The previous pending key becomes invalid.
+4. Sign out, wait for a fresh code, then sign in again with your email and password. Ktor issues a session only after you enter a valid authenticator code.
+
+Keep the authenticator device and the Mac running Ktor on synchronized clocks. Restarting Ktor clears the in-memory test account and MFA enrollment.
+
+### Run automated checks
+
 ```sh
 ./gradlew :server:test :android:app:testDebugUnitTest :android:app:assembleDebug
 ```
-
-- [Authorization flows](docs/AUTHORIZATION_GUIDE.md)
-- [Project state and roadmap](docs/PROJECT_STATE.md) · [Architecture](docs/ARCHITECTURE.md) · [Feature matrix](docs/FEATURE_MATRIX.md)
-- [API contract](docs/api/openapi.yaml) · [Security guidance](docs/SECURITY_GUIDANCE.md)
 
 Run the iOS unit tests in Xcode with **⌘U**. To include the local Ktor journey on a booted iPhone 17 Simulator, run this from the repository root with Ktor and Caddy running:
 
